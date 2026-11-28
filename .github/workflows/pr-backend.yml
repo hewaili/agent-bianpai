@@ -1,0 +1,22 @@
+name: 后端 PR 快速检查
+
+on:
+  pull_request:
+    branches: [ main ]      # 只要有 PR 准备合进 main 分支就触发
+    paths:
+      - 'backend/**'        # 核心：只有改动了 backend 目录下的文件，才跑这个检查
+      - 'pyproject.toml'    # 或者改了依赖文件时也跑
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest  # 借用 GitHub 免费的 Linux 电脑
+    timeout-minutes: 5      # 限时 5 分钟，防止死循环白耗时间
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 uv 和 Python 环境
+        uses: astral-sh/setup-uv@v4
+
+      - name: 只跑快速单元测试
+        run: uv run pytest tests/unit/
