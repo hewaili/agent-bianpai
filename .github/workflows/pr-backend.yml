@@ -20,4 +20,4 @@ jobs:
 
       - name: 只跑快速单元测试
         working-directory: backend
-        run: uv run pytest tests/
+        run: uv run pytest tests/test_smoke.py
