@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --canvas: #f5f7fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --sidebar-bg: #0b1120;
+  --sidebar-bg-2: #111a2e;
+  --sidebar-line: rgba(148, 163, 184, 0.14);
+  --sidebar-ink: #e2e8f0;
+  --sidebar-muted: #94a3b8;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+  --line: #e6eaf2;
+  --line-strong: #cbd5e1;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --ok: #059669;
+  --ok-soft: #ecfdf5;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --info: #2563eb;
+  --info-soft: #eff6ff;
+  --el-color-primary: #4f46e5;
+  --el-color-primary-light-3: #818cf8;
+  --el-color-primary-light-5: #a5b4fc;
+  --el-color-primary-light-7: #c7d2fe;
+  --el-color-primary-light-9: #eef2ff;
+  --el-color-primary-dark-2: #4338ca;
+  --el-border-radius-base: 8px;
+  --el-font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+}
+a { color: var(--primary); text-decoration: none; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@layer components {
+  .page { @apply p-6 max-w-[1600px] mx-auto; }
+  .page-head { @apply flex items-start justify-between gap-4 mb-5; }
+  .page-title { @apply text-[20px] font-bold text-ink leading-tight; }
+  .page-sub { @apply text-[13px] text-ink-3 mt-1; }
+  .card { @apply bg-white border border-line rounded-xl2 shadow-card; }
+  .card-pad { @apply p-5; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-line bg-white
+      text-[13px] font-medium text-ink-2 transition hover:border-line-strong hover:text-ink cursor-pointer
+      disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply border-transparent bg-primary text-white hover:bg-primary-hover hover:text-white shadow-sm;
+  }
+  .btn-soft { @apply border-transparent bg-primary-soft text-primary hover:bg-indigo-100; }
+  .btn-ghost { @apply border-transparent bg-transparent hover:bg-surface-3; }
+  .btn-danger { @apply border-transparent bg-danger-soft text-danger hover:bg-red-100; }
+  .btn-sm { @apply h-8 px-2.5 text-[12px]; }
+
+  .input {
+    @apply h-9 w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none
+      transition focus:border-primary focus:ring-2 focus:ring-indigo-100 placeholder:text-slate-400;
+  }
+  .textarea {
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-[13px] leading-6 text-ink outline-none
+      transition focus:border-primary focus:ring-2 focus:ring-indigo-100 resize-y;
+  }
+  .field-label { @apply text-[12px] font-medium text-ink-2 mb-1.5 block; }
+
+  .tag { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border; }
+  .tag-public { @apply bg-emerald-50 text-emerald-700 border-emerald-200; }
+  .tag-internal { @apply bg-blue-50 text-blue-700 border-blue-200; }
+  .tag-confidential { @apply bg-red-50 text-red-700 border-red-200; }
+  .tag-ok { @apply bg-emerald-50 text-emerald-700 border-emerald-200; }
+  .tag-warn { @apply bg-amber-50 text-amber-700 border-amber-200; }
+  .tag-danger { @apply bg-red-50 text-red-700 border-red-200; }
+  .tag-info { @apply bg-slate-100 text-slate-600 border-slate-200; }
+  .tag-primary { @apply bg-indigo-50 text-indigo-700 border-indigo-200; }
+
+  .nav-item {
+    @apply flex items-center gap-2.5 h-10 px-3 rounded-lg text-[13px] font-medium text-slate-400
+      transition cursor-pointer hover:bg-white/5 hover:text-slate-100;
+  }
+  .nav-item.active { @apply bg-indigo-500/15 text-white; }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .divider { @apply h-px w-full bg-line my-4; }
+  .empty { @apply py-14 text-center text-[13px] text-slate-400; }
+
+  .stat-value { @apply text-[26px] font-bold tracking-tight text-ink; }
+  .stat-label { @apply text-[12px] text-ink-3 mt-1; }
+}

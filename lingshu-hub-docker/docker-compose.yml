@@ -1,0 +1,148 @@
+name: lingshu-hub-trae-starter
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: lingshu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lingshu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lingshu_dev_pwd}
+      POSTGRES_DB: ${POSTGRES_DB:-lingshu_hub}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # 注意：compose 位于 lingshu-hub-docker/，初始化 SQL 在上级 db/ 目录
+      - ../db/lingshu_hub_v3.1_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lingshu} -d ${POSTGRES_DB:-lingshu_hub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    profiles: ["optional"]
+    image: redis:7-alpine
+    container_name: lingshu-redis
+    restart: unless-stopped
+    # 6380: 避免与本机其他 Redis 实例（6379）冲突
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+
+  minio:
+    # 可选对象存储：docker compose --profile minio up -d minio
+    profiles: ["minio"]
+    image: minio/minio:latest
+    container_name: lingshu-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9011"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-lingshu_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-lingshu_minio_secret}
+    # 9010/9011: 避免与本机其他 MinIO 实例（9000/9001）冲突
+    ports:
+      - "9010:9000"
+      - "9011:9011"
+    volumes:
+      - minio_data:/data
+
+  embedding:
+    build: ./embedding-service
+    image: lingshu-embedding:3.1
+    container_name: lingshu-embedding
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: /models/bge
+      MODEL_NAME: ${EMBEDDING_MODEL_NAME:-bge-large-zh-v1.5}
+      DEVICE: cpu
+      EMBED_BATCH_SIZE: "8"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    ports:
+      # 8090: 宿主侧给 backend 调用；避免占用 8000/8100
+      - "8090:8090"
+    volumes:
+      - ./embedding/bge-large-zh-v1.5:/models/bge:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  sandbox:
+    build: ../sandbox-runner
+    image: lingshu-sandbox:3.1
+    container_name: lingshu-sandbox
+    restart: unless-stopped
+    # 无外网出口；由 sandbox-gateway 通过内部网络转发宿主机 8100
+    networks:
+      - sandbox_net
+    expose:
+      - "8100"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 256m
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8100/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # 哑 TCP 转发：仅转发到 sandbox:8100，不提供任意出网能力
+  sandbox-gateway:
+    image: alpine/socat:latest
+    container_name: lingshu-sandbox-gateway
+    restart: unless-stopped
+    command: tcp-listen:8100,fork,reuseaddr tcp-connect:sandbox:8100
+    ports:
+      - "8100:8100"
+    networks:
+      - edge
+      - sandbox_net
+    depends_on:
+      - sandbox
+
+  # 本地 bge-reranker-v2-m3：模型放在 embedding/bge-reranker-v2-m3
+  # 复用 embedding 镜像运行环境；无模型时可停用该服务并清空 RERANKER_BASE_URL
+  reranker:
+    build: ./reranker-service
+    image: lingshu-reranker:3.1
+    container_name: lingshu-reranker
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: /models/reranker
+      MODEL_NAME: BAAI/bge-reranker-v2-m3
+      DEVICE: cpu
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    ports:
+      - "8091:8091"
+    volumes:
+      - ./embedding/bge-reranker-v2-m3:/models/reranker:ro
+
+volumes:
+  pg_data:
+    # 显式复用早期已存在的数据卷，避免切换 compose 目录后丢数据
+    name: lingshu-hub-trae-starter_pg_data
+  redis_data:
+    name: lingshu-hub-trae-starter_redis_data
+  minio_data:
+    name: lingshu-hub-trae-starter_minio_data
+
+networks:
+  edge:
+  sandbox_net:
+    # 沙箱网络无外网出口；仅 sandbox-gateway 可跨网络转发到它
+    internal: true

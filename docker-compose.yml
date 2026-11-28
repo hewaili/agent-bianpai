@@ -1,0 +1,4 @@
+# 便捷入口：仓库根目录直接执行 docker compose up -d
+# 实际服务定义在 lingshu-hub-docker/docker-compose.yml
+include:
+  - path: lingshu-hub-docker/docker-compose.yml

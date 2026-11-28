@@ -1,0 +1,12 @@
+[project]
+name = "lingshu-sandbox-runner"
+version = "3.1.0"
+description = "智域灵枢 · 无网 Python 代码节点执行器（独立进程，禁止出网/文件访问）"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,14 @@
+[project]
+name = "lingshu-reranker-service"
+version = "3.1.0"
+description = "智域灵枢 · 本地 bge-reranker-v2-m3 精排服务（全离线）"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "sentence-transformers>=3.3.0",
+    "numpy>=1.26.0",
+]
+
+[tool.uv]
+package = false

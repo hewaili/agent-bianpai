@@ -1,0 +1,44 @@
+# ===== 密钥与环境变量（严禁入库）=====
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+*.iml
+
+# ===== Node / 前端 =====
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-error.log*
+
+# ===== 模型权重与大型二进制 =====
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+
+# ===== 运行时数据 / 本地存储 =====
+_storage/
+backend/_storage/
+*.sqlite
+*.sqlite3
+*.dump
+
+# ===== 日志与系统文件 =====
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智域灵枢（LingShu Hub）v3.1 · 独立企业私域智能体平台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .dot-grid {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #334155; }
+    .watermark-layer {
+      pointer-events: none;
+      user-select: none;
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      opacity: 0.15;
+    }
+    .watermark-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-22deg);
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    .wf-node { transition: all 0.18s ease; cursor: pointer; }
+    .wf-node:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.18); }
+    .wf-node-selected { box-shadow: 0 0 0 2.5px #4f46e5, 0 10px 24px -8px rgba(79, 70, 229, 0.25); }
+    .wf-node-running { animation: ringPulse 0.9s infinite; }
+    @keyframes ringPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.55); }
+      50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.15); }
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col">
+
+  <!-- Airgap Mode Global Banner -->
+  <div id="airgap-banner" class="hidden bg-rose-950 text-rose-100 text-xs px-4 py-1.5 flex items-center justify-between gap-2 shrink-0 border-b border-rose-800">
+    <div class="flex items-center gap-2">
+      <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400 shrink-0"></i>
+      <span><strong>涉密气隙模式（AIRGAP_MODE=true）已激活：</strong>外网连接与云端 API 已物理阻断，100% 锁定本地 GPU 推理，仅允许通过加密摆渡包（.zls）跨网同步。</span>
+    </div>
+    <button type="button" id="btn-exit-airgap" class="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white shrink-0">退出气隙模拟</button>
+  </div>
+
+  <!-- App Shell: Dark Left Sidebar + Clean Main Workspace -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- ==================== LEFT SIDEBAR ==================== -->
+    <aside id="sidebar" class="w-64 bg-slate-950 text-slate-200 flex flex-col shrink-0 border-r border-slate-800 hidden md:flex">
+      <!-- Brand -->
+      <div class="px-4 py-4 border-b border-slate-800/80">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shrink-0">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-white text-sm tracking-tight">智域灵枢</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">v3.1</span>
+            </div>
+            <p class="text-[10px] text-slate-400 truncate mt-0.5">独立私域智能体中枢平台</p>
+          </div>
+        </div>
+
+        <!-- Portal Switcher Pill -->
+        <div id="portal-switcher" class="mt-3 grid gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px]"></div>
+      </div>
+
+      <!-- Navigation List -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-2.5 py-3 space-y-1 scrollbar-thin dark-scroll"></nav>
+
+      <!-- Safety Sandbox Controls (Demo Lab) -->
+      <div class="px-3 py-2.5 border-t border-slate-800/80 bg-slate-900/60 space-y-2 text-[11px]">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+          <i data-lucide="flask-conical" class="w-3 h-3"></i>
+          <span>安全沙盘开关</span>
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>涉密气隙 (AIRGAP)</span>
+          <input type="checkbox" id="toggle-airgap" class="accent-rose-500 rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>模拟本地 GPU 宕机</span>
+          <input type="checkbox" id="toggle-gpu-down" class="accent-amber-500 rounded" />
+        </label>
+        <button type="button" id="btn-sim-disable" class="w-full py-1.5 rounded-md border border-slate-700 hover:border-rose-500/60 hover:bg-rose-950/50 text-slate-300 hover:text-rose-300 text-[11px] font-medium transition flex items-center justify-center gap-1.5">
+          <i data-lucide="user-x" class="w-3.5 h-3.5"></i>
+          <span id="btn-disable-label">模拟停用账号（实时吊销JWT）</span>
+        </button>
+      </div>
+
+      <!-- User Profile & Local Auth Switcher -->
+      <div class="p-3 border-t border-slate-800 bg-slate-900">
+        <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
+          <span>当前登录身份（本地 JWT）</span>
+          <span id="sidebar-role-badge" class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-medium"></span>
+        </div>
+        <select id="user-switcher" aria-label="切换测试账号" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer">
+          <option value="u_hq">张总 · 总部全局管理员 (机密)</option>
+          <option value="u_suba" selected>李工 · 子公司A研发工艺 (机密)</option>
+          <option value="u_subb">王财务 · 子公司B财务部 (内部)</option>
+          <option value="u_audit">赵审计 · 集团审计员 (只读)</option>
+        </select>
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT MAIN AREA ==================== -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <!-- Slim Top Header -->
+      <header class="h-13 bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" id="btn-mobile-menu" class="md:hidden p-1.5 rounded-lg border border-slate-200 text-slate-600"><i data-lucide="menu" class="w-4 h-4"></i></button>
+          <h1 id="page-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">智能问答工作台</h1>
+          <span id="portal-pill-header" class="text-[11px] font-medium px-2 py-0.5 rounded-full"></span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btn-quick-inbox" class="relative px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="bell" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <span class="hidden sm:inline">站内待办</span>
+            <span id="header-inbox-badge" class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">2</span>
+          </button>
+          <span id="header-identity-chip" class="hidden lg:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono">
+            <i data-lucide="key-round" class="w-3 h-3 text-emerald-600"></i>
+            <span id="active-provider-label">Adapter: local_jwt</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Mobile Drawer Switcher (small screens) -->
+      <div id="mobile-nav-drawer" class="hidden md:hidden bg-slate-900 text-slate-100 p-3 space-y-2 border-b border-slate-800">
+        <div id="mobile-nav-links" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Scrollable Page Container -->
+      <main class="flex-1 overflow-y-auto p-4 sm:p-5 scrollbar-thin">
+
+        <!-- ==================== VIEW 1: CHAT WORKSPACE ==================== -->
+        <section id="view-workspace" class="page-view max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[calc(100vh-120px)] min-h-[540px]">
+            <!-- Agent Bar -->
+            <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-slate-500">当前智能体：</span>
+                <select id="chat-agent-select" class="text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500">
+                  <option value="ag_policy">集团制度与工艺统一问答（Workflow）</option>
+                  <option value="ag_bid">售前方案自主调研助手（DeepAgent）</option>
+                  <option value="ag_general">通用办公邮件起草（非敏云端）</option>
+                </select>
+              </div>
+              <button type="button" id="btn-clear-chat" class="text-xs text-slate-500 hover:text-slate-800 px-2 py-1 rounded hover:bg-slate-100">新建对话</button>
+            </div>
+
+            <!-- Messages -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin bg-slate-50/40"></div>
+
+            <!-- Quick Scenario Chips + Input -->
+            <div class="p-3 border-t border-slate-100 bg-white rounded-b-2xl space-y-2.5">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="quick-ask text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition" data-q="出差住宿标准是多少，子公司是否适用？">① 集团制度溯源</button>
+                <button type="button" class="quick-ask text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition" data-q="HX-2048-A1 型号减速箱装配扭矩要求及图纸编号？">② 子公司A机密工艺（测越权）</button>
+                <button type="button" class="quick-ask text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition" data-q="2020版旧差旅报销标准是多少？">③ 废止文档防幻觉拒答</button>
+                <button type="button" class="quick-ask text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition" data-q="给客户13812345678（身份证110101199001011234）写一份通用产品介绍">④ 非敏走云端+PII脱敏</button>
+              </div>
+              <form id="chat-form" class="flex gap-2">
+                <input id="chat-input" type="text" placeholder="输入制度条款、工艺参数或图号（如 HX-2048-A1）..." class="flex-1 text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span>发送</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Right Inspector: Live ACL & Gateway Telemetry -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                  <span>实时权限与网关遥测</span>
+                </h2>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Pre-filter</span>
+              </div>
+              <div id="trace-panel" class="space-y-2.5 text-xs"></div>
+            </div>
+
+            <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-slate-100 rounded-2xl p-4 shadow-sm space-y-2 text-xs">
+              <div class="font-semibold text-white flex items-center gap-1.5">
+                <i data-lucide="info" class="w-4 h-4 text-cyan-400"></i>
+                <span>v3.1 独立平台演示提示</span>
+              </div>
+              <p class="text-slate-300 leading-relaxed text-[11px]">
+                左下角可一键切换 4 类角色，体验<strong>员工端 / 开发工作室 / 管理后台 / 合规审计端</strong>的彻底菜单隔离。切到“王财务（子公司B）”问 ② 机密工艺，系统将严格隐身返回“未找到”并自动派发知识缺口。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: IN-APP APPROVAL INBOX (v3.1 NEW) ==================== -->
+        <section id="view-inbox" class="page-view hidden max-w-5xl mx-auto space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">站内待办与审批中心（in_app_notifications）</h2>
+              <p class="text-xs text-slate-500 mt-0.5">独立平台内置审批闭环：无需绑定钉钉/飞书即可完成 LangGraph 数字员工断点唤醒、机密图纸下载审批与知识缺口处理。</p>
+            </div>
+            <button type="button" id="btn-new-contract-from-inbox" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>触发一条合同高风险断点待办</span>
+            </button>
+          </div>
+          <div id="inbox-list" class="space-y-3"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: DMS & KNOWLEDGE ==================== -->
+        <section id="view-knowledge" class="page-view hidden max-w-6xl mx-auto space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" data-kb-sub="docs" class="kb-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">文档与图纸资料库</button>
+              <button type="button" data-kb-sub="gaps" class="kb-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">知识缺口工单 (<span id="gap-count-inline">2</span>)</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="kb-filter-org" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="all">全部可见组织</option>
+                <option value="hq">集团总部</option>
+                <option value="sub_a">子公司A · 研发工艺部</option>
+                <option value="sub_b">子公司B · 财务部</option>
+              </select>
+              <button type="button" id="btn-open-upload" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>上传文档 / 登记图纸</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="kb-sub-docs" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+          <div id="kb-sub-gaps" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">未命中 / 废止提问</th>
+                  <th class="px-4 py-3 font-semibold">原因</th>
+                  <th class="px-4 py-3 font-semibold">提问人</th>
+                  <th class="px-4 py-3 font-semibold">归口负责人</th>
+                  <th class="px-4 py-3 font-semibold">状态</th>
+                  <th class="px-4 py-3 font-semibold text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="gaps-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: AGENT STUDIO ==================== -->
+        <section id="view-studio" class="page-view hidden max-w-6xl mx-auto space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" data-studio-mode="workflow" class="studio-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Workflow 编排画布</button>
+              <button type="button" data-studio-mode="deep_agent" class="studio-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">DeepAgent 自主规划</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-run-workflow" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1.5">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>单步调试运行</span>
+              </button>
+              <button type="button" id="btn-test-sandbox-block" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium flex items-center gap-1.5">
+                <i data-lucide="shield-ban" class="w-3.5 h-3.5"></i>
+                <span>测试无网沙箱拦截</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="studio-workflow-panel" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="dot-grid rounded-xl border border-slate-200 p-5 overflow-x-auto">
+                <div class="min-w-[660px] space-y-5">
+                  <div class="flex items-center gap-2.5">
+                    <div data-node="start" class="wf-node bg-white border-2 border-indigo-500 rounded-xl p-2.5 w-28 shrink-0">
+                      <div class="text-[10px] font-mono text-indigo-600">start</div>
+                      <div class="text-xs font-bold mt-0.5">开始</div>
+                      <div class="text-[10px] text-slate-400">query</div>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <div data-node="kb_1" class="wf-node bg-white border border-slate-300 rounded-xl p-2.5 w-36 shrink-0">
+                      <div class="text-[10px] font-mono text-cyan-700">kb_retrieve</div>
+                      <div class="text-xs font-bold mt-0.5">权限混合检索</div>
+                      <div class="text-[10px] text-slate-400">SQL Pre-filter</div>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <div data-node="cond_1" class="wf-node bg-white border border-amber-400 rounded-xl p-2.5 w-32 shrink-0">
+                      <div class="text-[10px] font-mono text-amber-600">condition</div>
+                      <div class="text-xs font-bold mt-0.5">防幻觉门控</div>
+                      <div class="text-[10px] text-slate-400">valid / miss</div>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+                    <div data-node="code_1" class="wf-node bg-white border border-purple-400 rounded-xl p-2.5 w-36 shrink-0">
+                      <div class="text-[10px] font-mono text-purple-600">code_python</div>
+                      <div class="text-xs font-bold mt-0.5">无网代码沙箱</div>
+                      <div class="text-[10px] text-slate-400">network=none</div>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <div data-node="llm_1" class="wf-node bg-white border border-indigo-400 rounded-xl p-2.5 w-32 shrink-0">
+                      <div class="text-[10px] font-mono text-indigo-600">llm</div>
+                      <div class="text-xs font-bold mt-0.5">Fail-Closed 网关</div>
+                      <div class="text-[10px] text-slate-400">auto_route</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2.5 pl-[308px]">
+                    <i data-lucide="corner-down-right" class="w-4 h-4 text-rose-400 shrink-0"></i>
+                    <div data-node="reply_miss" class="wf-node bg-rose-50 border border-rose-300 rounded-xl p-2.5 w-44 shrink-0">
+                      <div class="text-[10px] font-mono text-rose-600">reply (miss)</div>
+                      <div class="text-xs font-bold mt-0.5">严格拒答 + 建缺口</div>
+                      <div class="text-[10px] text-rose-500">knowledge_gaps</div>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <div data-node="reply_hit" class="wf-node bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 w-40 shrink-0">
+                      <div class="text-[10px] font-mono text-emerald-700">reply (hit)</div>
+                      <div class="text-xs font-bold mt-0.5">带水印引用回复</div>
+                      <div class="text-[10px] text-emerald-600">条款定位溯源</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div id="workflow-debug-log" class="p-3 rounded-xl bg-slate-950 text-slate-200 font-mono text-[11px] space-y-1 min-h-[104px]">
+                <div class="text-slate-500">// 点击“单步调试运行”观察 LangGraph StateGraph 节点执行轨迹...</div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+              <div>
+                <h3 class="text-xs font-bold text-slate-800 mb-2">节点检查器：<span id="inspector-node-id" class="font-mono text-indigo-600">kb_1</span></h3>
+                <div id="inspector-fields" class="space-y-2.5 text-xs"></div>
+              </div>
+              <div class="pt-2 border-t border-slate-100">
+                <div class="text-[11px] font-semibold text-slate-500 mb-1">实时同步 JSON DSL v3.1</div>
+                <pre id="dsl-preview" class="bg-slate-950 text-cyan-300 p-2.5 rounded-xl text-[10px] overflow-x-auto max-h-44 scrollbar-thin"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div id="studio-deepagent-panel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
+              <h3 class="text-sm font-bold text-slate-900">DeepAgent 多步自主规划</h3>
+              <textarea id="deepagent-task-input" rows="3" class="w-full border border-slate-200 rounded-xl p-2.5">结合集团质量体系规范与子公司A HX-2048-A1 减速箱工艺参数，核查 ERP 可用库存并生成售前技术应答要点。</textarea>
+              <button type="button" id="btn-run-deepagent" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium">启动 DeepAgent 规划演示</button>
+            </div>
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <h3 class="text-xs font-bold text-slate-700 mb-3">自主拆解与工具执行轨</h3>
+              <div id="deepagent-steps" class="space-y-2 text-xs text-slate-400">点击左侧按钮启动多步自主规划...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: MARKETPLACE & TOOLS ==================== -->
+        <section id="view-market" class="page-view hidden max-w-6xl mx-auto space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" data-mk-sub="catalog" class="mk-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">能力市场</button>
+              <button type="button" data-mk-sub="reviews" class="mk-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">分级审批队列 (<span id="review-count-inline">2</span>)</button>
+              <button type="button" data-mk-sub="tools" class="mk-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">工具链双层鉴权测试台</button>
+            </div>
+            <button type="button" id="btn-open-publish" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="rocket" class="w-3.5 h-3.5"></i>
+              <span>提交上架申请</span>
+            </button>
+          </div>
+
+          <div id="mk-sub-catalog" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          <div id="mk-sub-reviews" class="hidden space-y-3"></div>
+          <div id="mk-sub-tools" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" id="tools-list"></div>
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+              <h3 class="text-xs font-bold text-slate-800">双层鉴权调用结果（防代理越权）</h3>
+              <pre id="tool-test-output" class="bg-slate-950 text-emerald-300 p-3 rounded-xl text-[11px] font-mono min-h-[200px] overflow-x-auto scrollbar-thin">// 点击左侧工具“按当前身份试调用”...</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: ADMIN (GATEWAY, ADAPTERS, AIRGAP, AUDIT) ==================== -->
+        <section id="view-admin" class="page-view hidden max-w-6xl mx-auto space-y-4">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-[11px] text-slate-500">本地 GPU 路由占比</div>
+              <div id="kpi-local-rate" class="text-2xl font-bold text-emerald-600 mt-1">78%</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-[11px] text-slate-500">Fail-Closed 拦截</div>
+              <div id="kpi-fail-closed" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-[11px] text-slate-500">出云 PII 脱敏</div>
+              <div id="kpi-pii-count" class="text-2xl font-bold text-indigo-600 mt-1">1</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-[11px] text-slate-500">审计日志总条数</div>
+              <div id="kpi-audit-count" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Pluggable Identity & Notify Adapters (v3.1 Highlight) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">可插拔身份与通知适配器（Identity & Notify Adapter）</h3>
+                <p class="text-xs text-slate-500 mt-0.5">默认零外部依赖独立运行（Local JWT + 站内待办），企业落地时可热插拔切换至钉钉 / 飞书 / 企微 / LDAP，不侵入业务代码。</p>
+              </div>
+            </div>
+            <div id="adapter-cards" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs"></div>
+          </div>
+
+          <!-- Airgap Ferry Packages -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">涉密区加密离线摆渡包（.zls · AES-256 + SHA-256）</h3>
+              <div class="flex gap-2">
+                <button type="button" id="btn-export-zls" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">导出加密包</button>
+                <button type="button" id="btn-import-zls" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-medium">模拟涉密区验签导入</button>
+              </div>
+            </div>
+            <div id="airgap-pkg-list" class="space-y-1.5 text-xs"></div>
+          </div>
+
+          <!-- Audit Logs -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">全链路脱敏审计日志</h3>
+              <span class="text-[11px] text-slate-500">审计员只读 · 留存 ≥ 12 个月</span>
+            </div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">时间</th>
+                  <th class="px-4 py-2.5 font-semibold">操作人</th>
+                  <th class="px-4 py-2.5 font-semibold">动作</th>
+                  <th class="px-4 py-2.5 font-semibold">路由 / 状态</th>
+                  <th class="px-4 py-2.5 font-semibold">脱敏详情</th>
+                </tr>
+              </thead>
+              <tbody id="audit-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: WATERMARK VIEWER ==================== -->
+  <div id="modal-watermark" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="wm-doc-title" class="text-sm font-bold text-slate-900">受控水印预览</h3>
+          <p id="wm-doc-meta" class="text-[11px] text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-wm-download" class="px-3 py-1.5 rounded-lg text-xs font-medium"></button>
+          <button type="button" id="btn-close-wm" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+      <div class="relative p-6 min-h-[280px] bg-white overflow-hidden">
+        <div id="watermark-overlay" class="watermark-layer"></div>
+        <div id="wm-doc-content" class="relative z-10 text-sm text-slate-700 leading-relaxed space-y-3 select-none"></div>
+      </div>
+      <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+        <span>受控预览流 · 防 DOM 删除水印保护</span>
+        <span id="wm-stamp-footer" class="font-mono"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: UPLOAD DOC ==================== -->
+  <div id="modal-upload" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">上传文档 / 登记图纸元数据</h3>
+        <button type="button" id="btn-close-upload" class="p-1 rounded hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="form-upload" class="p-5 space-y-3 text-xs">
+        <input id="up-title" required type="text" placeholder="文档/图纸标题，如：HX-3090 齿轮箱工艺卡" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="up-org" class="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+            <option value="hq">集团总部</option>
+            <option value="sub_a">子公司A · 研发工艺部</option>
+            <option value="sub_b">子公司B · 财务部</option>
+          </select>
+          <select id="up-class" class="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+            <option value="public">公开 (public)</option>
+            <option value="internal">内部 (internal)</option>
+            <option value="confidential">机密 (禁下载)</option>
+          </select>
+        </div>
+        <input id="up-drawing-no" type="text" placeholder="图纸编号（选填，如 HX-3090-B2）" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+        <textarea id="up-content" required rows="3" placeholder="输入核心条款或工艺参数，提交后立即建索引可搜..." class="w-full border border-slate-200 rounded-lg p-2.5"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btn-cancel-upload" class="px-3.5 py-2 rounded-lg border border-slate-200">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium">入库建索引</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PUBLISH MARKET ==================== -->
+  <div id="modal-publish" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">提交内部市场上架申请</h3>
+        <button type="button" id="btn-close-publish" class="p-1 rounded hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="form-publish" class="p-5 space-y-3 text-xs">
+        <input id="pub-title" required type="text" placeholder="上架物名称" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="pub-type" class="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+            <option value="template">提示词模板</option>
+            <option value="app">智能体应用</option>
+            <option value="tool">内部工具</option>
+            <option value="kb_pack">知识包</option>
+          </select>
+          <select id="pub-vis" class="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+            <option value="dept">仅本部门</option>
+            <option value="group">全集团跨部门</option>
+          </select>
+        </div>
+        <div class="space-y-1.5 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <label class="flex items-center gap-2"><input id="pub-has-tool" type="checkbox" class="accent-indigo-600" /><span>含内部工具或自定义 Python 代码节点</span></label>
+          <label class="flex items-center gap-2"><input id="pub-has-secret" type="checkbox" class="accent-indigo-600" /><span>挂载内部 / 机密知识库</span></label>
+          <div id="pub-review-hint" class="text-[11px] text-emerald-700 font-medium pt-1">自动判定：部门管理员一级直批</div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btn-cancel-publish" class="px-3.5 py-2 rounded-lg border border-slate-200">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium">示例试跑并提交</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-xl"></div>
+
+  <script>
+    const USERS = {
+      u_hq: { id: 'u_hq', name: '张总', empNo: 'HQ-0001', org: 'hq', orgName: '集团总部', role: 'platform_admin', roleName: '全局管理员', clearance: 'confidential', isHqAdmin: true, active: true },
+      u_suba: { id: 'u_suba', name: '李工', empNo: 'SUBA-2048', org: 'sub_a', orgName: '子公司A · 研发工艺部', role: 'developer', roleName: '业务开发者', clearance: 'confidential', isHqAdmin: false, active: true },
+      u_subb: { id: 'u_subb', name: '王财务', empNo: 'SUBB-3109', org: 'sub_b', orgName: '子公司B · 财务部', role: 'user', roleName: '普通员工', clearance: 'internal', isHqAdmin: false, active: true },
+      u_audit: { id: 'u_audit', name: '赵审计', empNo: 'HQ-0882', org: 'hq', orgName: '集团审计合规部', role: 'auditor', roleName: '审计员(只读)', clearance: 'internal', isHqAdmin: false, active: true }
+    };
+
+    const RANK = { public: 1, internal: 2, confidential: 3 };
+    const CLS_META = {
+      public: { text: '公开', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      internal: { text: '内部', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+      confidential: { text: '机密', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+    };
+
+    const NAV_META = {
+      workspace: { label: '智能问答工作台', icon: 'message-square-text', title: '智能问答工作台' },
+      inbox: { label: '站内待办中心', icon: 'inbox', title: '站内待办与审批中心' },
+      knowledge: { label: '知识库与 DMS', icon: 'folder-lock', title: '轻量 DMS 与知识库' },
+      studio: { label: '智能体工作室', icon: 'workflow', title: '智能体编排与 DeepAgent 工作室' },
+      market: { label: '内部能力市场', icon: 'store', title: '内部应用与工具市场' },
+      admin: { label: '网关 · 插件 · 审计', icon: 'shield-check', title: 'AI 网关、可插拔适配器与审计' }
+    };
+
+    const state = {
+      activePortal: 'user',
+      activeTab: 'workspace',
+      currentUserId: 'u_suba',
+      identityProvider: 'local_jwt',
+      airgapMode: false,
+      localGpuDown: false,
+      selectedNodeId: 'kb_1',
+      failClosedCount: 0,
+      piiMaskCount: 1,
+      localCalls: 7,
+      cloudCalls: 2,
+
+      documents: [
+        {
+          id: 'doc_1', title: '集团差旅费与住宿报销管理办法（2026版）', org: 'hq', orgName: '集团总部',
+          classification: 'public', version: 'v3.2', status: 'active', isDrawing: false,
+          location: '第4章 第12条 · 第6页', drawingMeta: null, allowDownload: true,
+          content: '【第4章 第12条】一线城市普通员工住宿上限 550 元/晚，总监级 800 元/晚；其他省会 400 元/晚。全集团 12 家控股子公司原则上统一执行，子公司可在不超过总部上限 90% 内制定从严细则。'
+        },
+        {
+          id: 'doc_2', title: 'HX-2048-A1 精密减速箱装配工艺卡与图纸', org: 'sub_a', orgName: '子公司A · 研发工艺部',
+          classification: 'confidential', version: 'v2.1', status: 'active', isDrawing: true,
+          location: '工序 04 · 扭矩表第2行', drawingMeta: '图号: HX-2048-A1 | 机型: 重载减速箱 | 阶段: 量产',
+          allowDownload: false,
+          content: '【工序 04 核心装配参数】HX-2048-A1 输出端盖 M12 10.9级螺栓装配扭矩为 88±3 N·m，采用对角分三次预紧（30%→70%→100%）。配套原图 HX-2048-A1-DWG 属子公司A机密资产，默认禁止直接下载。'
+        },
+        {
+          id: 'doc_3', title: '集团差旅报销标准（2020旧版）', org: 'hq', orgName: '集团总部',
+          classification: 'public', version: 'v1.0', status: 'deprecated', isDrawing: false,
+          location: '全文已废止', drawingMeta: null, allowDownload: true,
+          content: '该制度已于 2024 年 1 月正式废止，请以 2026 版为准。'
+        },
+        {
+          id: 'doc_4', title: '子公司B 供应商付款与发票合规细则', org: 'sub_b', orgName: '子公司B · 财务部',
+          classification: 'internal', version: 'v1.4', status: 'active', isDrawing: false,
+          location: '第2章 第5条', drawingMeta: null, allowDownload: true,
+          content: '子公司B 单笔超过 50 万元的设备采购付款，须核验三单一致并由子公司B财务负责人复核。'
+        }
+      ],
+
+      gaps: [
+        { id: 'gap_1', query: '海外生产基地外派人员医疗保险怎么报销？', reason: 'no_hit', askedBy: '王财务', assignee: '总部HR归口人', status: 'open' },
+        { id: 'gap_2', query: '2020版旧差旅报销标准是多少？', reason: 'deprecated_only', askedBy: '李工', assignee: '总部财务归口人', status: 'open' }
+      ],
+
+      inbox: [
+        {
+          id: 'inb_1', category: 'de_approval', status: 'pending', threadId: 'lg_thread_8841',
+          title: '【数字员工断点审批】重型数控机床采购合同高风险条款确认',
+          desc: '合同初审数字员工检测到第 9.3 条约定“卖方承担无限连带赔偿责任”，超出集团红线（上限 20%）。LangGraph 已执行 interrupt() 挂起等待审批唤醒。',
+          result: null
+        },
+        {
+          id: 'inb_2', category: 'download_approval', status: 'pending', threadId: null,
+          title: '【机密图纸下载审批】HX-2048-A1 精密减速箱装配工艺原图',
+          desc: '子公司A 研发工艺部申请临时下载机密级图纸原件用于产线现场核对（有效期 15 分钟一次性链接）。',
+          result: null
+        }
+      ],
+
+      chatMessages: [
+        {
+          role: 'assistant', route: 'local_vllm', routeLabel: '本地 vLLM 就绪',
+          text: '欢迎使用智域灵枢 v3.1 独立私域平台！系统默认采用内置本地账号（JWT）与站内待办审批，无需强绑钉钉。你可以点击下方快捷场景，或切换左下角测试身份体验跨子公司零越权与双端隔离。',
+          citations: []
+        }
+      ],
+
+      lastTrace: {
+        user: '李工 (SUBA-2048)',
+        sqlFilter: "classification = 'public' OR (subsidiary_id = 'sub_a' AND classification <= 'confidential')",
+        filteredOut: 1, route: 'local_vllm', piiMasked: false, latencyMs: 380
+      },
+
+      dslNodes: {
+        start: { id: 'start', type: 'start', config: { inputs: [{ name: 'query', type: 'string', required: true }] } },
+        kb_1: { id: 'kb_1', type: 'kb_retrieve', config: { top_k: 5, score_threshold: 0.65, strict_no_hallucination: true } },
+        cond_1: { id: 'cond_1', type: 'condition', config: { branches: ['kb_1.hit_status == "valid"', 'default'] } },
+        code_1: { id: 'code_1', type: 'code_python', config: { timeout_sec: 5, network_mode: 'none', code: "def main(inputs):\n  return {'doc_count': len(inputs['chunks'])}" } },
+        llm_1: { id: 'llm_1', type: 'llm', config: { model_tier: 'auto_route', fail_closed: true, temperature: 0.2 } },
+        reply_hit: { id: 'reply_hit', type: 'reply', config: { attach_citations_from: 'kb_1', watermark_preview: true } },
+        reply_miss: { id: 'reply_miss', type: 'reply', config: { record_knowledge_gap: true } }
+      },
+
+      marketItems: [
+        { id: 'mk_1', type: 'app', title: '报销合规自动检查助手', owner: '总部财务部', reviewLevel: 'three_tier', subs: 18, subscribed: true, desc: '挂载 ERP 查账工具，跨部门订阅时按当前员工权限隔离数据。' },
+        { id: 'mk_2', type: 'tool', title: 'ERP 库存与订单查询接口', owner: '集团信息化中心', reviewLevel: 'three_tier', subs: 24, subscribed: false, desc: 'AES-256 托管凭据，自动注入 UserContext 隔离各子公司库存。' },
+        { id: 'mk_3', type: 'kb_pack', title: 'ISO9001 质量体系知识包', owner: '集团质管部', reviewLevel: 'single_dept', subs: 12, subscribed: false, desc: '已结构化切分与条款定位，可直接挂载至质量问答智能体。' }
+      ],
+
+      reviewQueue: [
+        { id: 'rev_1', title: '子公司A 工艺BOM比对工具（含Python代码）', type: 'app', owner: '李工 · 子公司A', vis: '全集团', level: 'three_tier', stageIdx: 1, stages: ['信息化中心(技术)', '安全合规(数据范围)', '业务归口(准确性)'] },
+        { id: 'rev_2', title: '财务部周报提示词模板', type: 'template', owner: '王财务 · 子公司B', vis: '仅本部门', level: 'single_dept', stageIdx: 0, stages: ['部门管理员一级直批'] }
+      ],
+
+      tools: [
+        { id: 'tl_erp', name: 'ERP 库存与订单查询', protocol: 'openapi', scope: '按员工所属子公司过滤库存', cred: 'AES-256-GCM 加密托管' },
+        { id: 'tl_crm', name: 'CRM 合同条款读取与回写', protocol: 'openapi', scope: '仅读写本组织归属客户合同', cred: 'AES-256-GCM 加密托管' }
+      ],
+
+      adapters: [
+        { id: 'local_jwt', name: '独立内置 (默认)', desc: '账号密码 JWT + 站内待办' },
+        { id: 'dingtalk', name: '钉钉插件', desc: '可选 SSO + 审批卡片' },
+        { id: 'feishu', name: '飞书插件', desc: '可选 SSO + 飞书卡片' },
+        { id: 'wecom', name: '企业微信插件', desc: '可选 SSO + 企微应用' },
+        { id: 'ldap_oidc', name: 'LDAP / OIDC', desc: '可选标准企业目录' }
+      ],
+
+      airgapPackages: [
+        { name: 'zls_hq_policy_v3.2_20261122.zls', sha256: 'e3b0c44298fc...9b2f8a', operator: '张总 (HQ-0001)', status: '已 AES-256 加密导出至摆渡介质', time: '14:22:08' }
+      ],
+
+      auditLogs: [
+        { time: '10:15:02', user: '李工 (子公司A)', action: 'kb_query', route: 'local_vllm', detail: '检索 HX-2048-A1 工艺卡 · 命中 1 条 · 权限通过' },
+        { time: '10:12:41', user: '王财务 (子公司B)', action: 'llm_call', route: 'cloud_api', detail: '非敏邮件草稿 · PII 自动脱敏: 138****5678' }
+      ]
+    };
+
+    function currentUser() { return USERS[state.currentUserId]; }
+    function nowStr() { return new Date().toTimeString().slice(0, 8); }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      const bg = { info: 'bg-slate-900', success: 'bg-emerald-700', warn: 'bg-amber-700', error: 'bg-rose-700' };
+      el.className = `fixed bottom-5 right-5 z-50 max-w-sm text-white text-xs px-4 py-3 rounded-xl shadow-xl ${bg[type] || bg.info}`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function maskPII(text) {
+      let m = text, hit = false;
+      const pRe = /1[3-9]\d{9}/g;
+      const iRe = /\b\d{6}(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]\b/g;
+      if (pRe.test(m)) { hit = true; m = m.replace(pRe, s => s.slice(0, 3) + '****' + s.slice(7)); }
+      if (iRe.test(m)) { hit = true; m = m.replace(iRe, s => s.slice(0, 4) + '**********' + s.slice(14)); }
+      return { masked: m, hit };
+    }
+
+    function addAudit(action, route, detail) {
+      const u = currentUser();
+      state.auditLogs.unshift({ time: nowStr(), user: `${u.name} (${u.orgName})`, action, route, detail: maskPII(detail).masked });
+      renderAdmin();
+    }
+
+    function canAccessDoc(u, d) {
+      if (!u.active) return false;
+      if (u.isHqAdmin) return true;
+      if (d.classification === 'public') return true;
+      return d.org === u.org && RANK[d.classification] <= RANK[u.clearance];
+    }
+
+    function getPortals(u) {
+      if (u.role === 'platform_admin') return [{ id: 'user', label: '员工端' }, { id: 'dev', label: '开发端' }, { id: 'admin', label: '管理后台' }];
+      if (u.role === 'developer') return [{ id: 'user', label: '员工端' }, { id: 'dev', label: '开发工作室' }];
+      if (u.role === 'auditor') return [{ id: 'user', label: '员工端' }, { id: 'admin', label: '合规审计' }];
+      return [{ id: 'user', label: '员工端' }];
+    }
+
+    function getAllowedTabs(u, portal) {
+      if (portal === 'user') return ['workspace', 'inbox', 'knowledge', 'market'];
+      if (portal === 'dev') return ['studio', 'knowledge', 'inbox', 'market'];
+      if (portal === 'admin') return u.role === 'auditor' ? ['admin', 'knowledge'] : ['admin', 'knowledge', 'market', 'inbox', 'studio'];
+      return ['workspace'];
+    }
+
+    function renderAll() {
+      const u = currentUser();
+      const portals = getPortals(u);
+      if (!portals.some(p => p.id === state.activePortal)) state.activePortal = portals[0].id;
+      const allowedTabs = getAllowedTabs(u, state.activePortal);
+      if (!allowedTabs.includes(state.activeTab)) state.activeTab = allowedTabs[0];
+
+      document.getElementById('airgap-banner').classList.toggle('hidden', !state.airgapMode);
+      document.getElementById('toggle-airgap').checked = state.airgapMode;
+      document.getElementById('toggle-gpu-down').checked = state.localGpuDown;
+      document.getElementById('sidebar-role-badge').textContent = u.roleName;
+      document.getElementById('active-provider-label').textContent = `Adapter: ${state.identityProvider}`;
+      document.getElementById('btn-disable-label').textContent = u.active ? '模拟停用账号（实时吊销JWT）' : '恢复当前测试账号';
+
+      // Portal switcher in sidebar
+      const sw = document.getElementById('portal-switcher');
+      sw.style.gridTemplateColumns = `repeat(${portals.length}, minmax(0, 1fr))`;
+      sw.innerHTML = portals.map(p => {
+        const on = p.id === state.activePortal;
+        return `<button type="button" data-portal="${p.id}" class="portal-btn py-1 rounded-md font-medium transition ${
+          on ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+        }">${p.label}</button>`;
+      }).join('');
+
+      // Header portal badge
+      const pill = document.getElementById('portal-pill-header');
+      if (state.activePortal === 'user') {
+        pill.textContent = '员工端';
+        pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200';
+      } else if (state.activePortal === 'dev') {
+        pill.textContent = '开发工作室';
+        pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+      } else {
+        pill.textContent = u.role === 'auditor' ? '合规审计端 · 全站只读' : '集团管理后台';
+        pill.className = u.role === 'auditor'
+          ? 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200'
+          : 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-900 text-white';
+      }
+
+      // Sidebar Nav + Mobile Nav
+      const pendingInbox = state.inbox.filter(i => i.status === 'pending').length;
+      const openGaps = state.gaps.filter(g => g.status === 'open').length;
+      document.getElementById('header-inbox-badge').textContent = pendingInbox;
+      document.getElementById('gap-count-inline').textContent = openGaps;
+      document.getElementById('review-count-inline').textContent = state.reviewQueue.length;
+
+      const navHtml = allowedTabs.map(t => {
+        const meta = NAV_META[t];
+        const on = t === state.activeTab;
+        const badge = t === 'inbox' && pendingInbox > 0 ? `<span class="ml-auto px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold">${pendingInbox}</span>`
+          : t === 'knowledge' && state.activePortal !== 'user' && openGaps > 0 ? `<span class="ml-auto px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">${openGaps}</span>` : '';
+        return `<button type="button" data-tab="${t}" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition ${
+          on ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+        }"><i data-lucide="${meta.icon}" class="w-4 h-4 shrink-0"></i><span>${meta.label}</span>${badge}</button>`;
+      }).join('');
+      document.getElementById('sidebar-nav').innerHTML = navHtml;
+      document.getElementById('mobile-nav-links').innerHTML = allowedTabs.map(t =>
+        `<button type="button" data-tab="${t}" class="nav-item px-2.5 py-1 rounded-lg text-xs ${t === state.activeTab ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}">${NAV_META[t].label}</button>`
+      ).join('');
+
+      document.getElementById('page-title').textContent = NAV_META[state.activeTab].title;
+      document.querySelectorAll('.page-view').forEach(v => v.classList.toggle('hidden', v.id !== `view-${state.activeTab}`));
+
+      // Sub-control role gating
+      const isUserP = state.activePortal === 'user';
+      const isAud = u.role === 'auditor';
+      const isAdm = u.role === 'platform_admin';
+      document.getElementById('btn-open-upload').classList.toggle('hidden', isUserP || isAud);
+      document.querySelector('[data-kb-sub="gaps"]').classList.toggle('hidden', isUserP);
+      if (isUserP) {
+        document.getElementById('kb-sub-docs').classList.remove('hidden');
+        document.getElementById('kb-sub-gaps').classList.add('hidden');
+      }
+      document.getElementById('btn-open-publish').classList.toggle('hidden', isUserP || isAud);
+      document.querySelector('[data-mk-sub="reviews"]').classList.toggle('hidden', isUserP || !isAdm);
+      document.querySelector('[data-mk-sub="tools"]').classList.toggle('hidden', isUserP || isAud);
+      if (isUserP) {
+        document.getElementById('mk-sub-catalog').classList.remove('hidden');
+        document.getElementById('mk-sub-reviews').classList.add('hidden');
+        document.getElementById('mk-sub-tools').classList.add('hidden');
+      }
+      document.getElementById('btn-export-zls').classList.toggle('hidden', isAud);
+      document.getElementById('btn-import-zls').classList.toggle('hidden', isAud);
+      document.getElementById('btn-new-contract-from-inbox').classList.toggle('hidden', isAud);
+
+      renderWorkspace();
+      renderInbox();
+      renderDMS();
+      renderStudio();
+      renderMarketplace();
+      renderAdmin();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderWorkspace() {
+      const box = document.getElementById('chat-messages');
+      box.innerHTML = state.chatMessages.map(m => {
+        if (m.role === 'user') return `<div class="flex justify-end"><div class="max-w-[82%] bg-indigo-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm shadow-sm">${m.text}</div></div>`;
+        const bCls = { local_vllm: 'bg-emerald-50 text-emerald-700 border-emerald-200', cloud_api: 'bg-blue-50 text-blue-700 border-blue-200', blocked_fail_closed: 'bg-rose-50 text-rose-700 border-rose-200', strict_refusal: 'bg-amber-50 text-amber-800 border-amber-200' };
+        const cites = (m.citations || []).map(c => `
+          <button type="button" data-preview-doc="${c.id}" class="preview-doc-btn mt-2 w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-semibold text-slate-800 truncate">📄 ${c.title} (${c.version})</div>
+              <div class="text-[10px] text-slate-500">${c.location} · 点击打开防泄密水印原文</div>
+            </div>
+            <span class="text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${CLS_META[c.classification].cls}">${CLS_META[c.classification].text}</span>
+          </button>`).join('');
+        return `<div class="flex justify-start"><div class="max-w-[88%] bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3.5 shadow-sm space-y-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full border ${bCls[m.route] || bCls.local_vllm}">${m.routeLabel}</span>
+            ${m.piiNote ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${m.piiNote}</span>` : ''}
+          </div>
+          <div class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line">${m.text}</div>
+          ${cites}
+        </div></div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+
+      const t = state.lastTrace;
+      document.getElementById('trace-panel').innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">登录上下文</div><div class="font-semibold text-slate-800 mt-0.5">${t.user}</div></div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1"><div class="text-[10px] text-slate-500">PostgreSQL 权限 Pre-filter</div><code class="block text-[10px] text-indigo-700 bg-white p-1.5 rounded border border-slate-200 break-all">${t.sqlFilter}</code><div class="text-[10px] text-emerald-700">隔离拦截越权文档：${t.filteredOut} 份</div></div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">路由与脱敏</div><div class="font-mono font-semibold text-slate-800 mt-0.5">${t.route} · ${t.latencyMs}ms</div><div class="text-[10px] text-slate-500">PII 脱敏：${t.piiMasked ? '已掩码' : '未触发'}</div></div>`;
+    }
+
+    function handleAsk(query) {
+      const u = currentUser();
+      if (!u.active) { showToast('账号已被停用，旧 JWT 已实时失效（401 Unauthorized）', 'error'); return; }
+      state.chatMessages.push({ role: 'user', text: query });
+
+      const drawingRe = /[A-Z]{2,4}-\d{4,6}-[A-Z0-9]+/;
+      const isSecret = drawingRe.test(query) || /减速箱|扭矩|图纸|工艺|付款|发票/.test(query);
+      const isDep = /2020|旧版|旧差旅/.test(query);
+      const isPol = /出差|住宿|报销/.test(query) && !isDep;
+      const acc = state.documents.filter(d => canAccessDoc(u, d));
+      const blocked = state.documents.length - acc.length;
+      const sql = u.isHqAdmin ? 'is_hq_global_admin = TRUE' : `classification = 'public' OR (subsidiary_id = '${u.org}' AND classification <= '${u.clearance}')`;
+
+      if ((state.airgapMode || isSecret) && state.localGpuDown) {
+        state.failClosedCount += 1;
+        state.chatMessages.push({
+          role: 'assistant', route: 'blocked_fail_closed', routeLabel: 'Fail-Closed 安全拦截',
+          text: '【安全拦截】命中内部/机密知识库或图纸正则，已锁定本地 GPU 推理。当前本地节点不可用，严格遵守 Fail-Closed 铁律拒绝自动降级切云端。', citations: []
+        });
+        state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'blocked_fail_closed', piiMasked: false, latencyMs: 65 };
+        addAudit('llm_call', 'blocked_fail_closed', `敏感提问因本地GPU宕机被拦截：${query.slice(0, 26)}`);
+        renderAll();
+        return;
+      }
+
+      if (isDep) {
+        state.gaps.unshift({ id: 'gap_' + Date.now(), query, reason: 'deprecated_only', askedBy: u.name, assignee: '总部财务归口人', status: 'open' });
+        state.chatMessages.push({
+          role: 'assistant', route: 'strict_refusal', routeLabel: '严格拒答 · 仅命中废止版',
+          text: '仅检索到已废止的《集团差旅报销标准（2020旧版）》。平台严格拒答防幻觉，并已自动写入【知识缺口工单】通知归口负责人。', citations: []
+        });
+        state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'local_vllm (gate)', piiMasked: false, latencyMs: 170 };
+        addAudit('kb_query', 'local_vllm', `废止文档拒答并入库缺口：${query}`);
+        renderAll();
+        return;
+      }
+
+      const hits = acc.filter(d => d.status === 'active' && ((isPol && d.id === 'doc_1') || (isSecret && (d.title.includes('HX-2048') || d.content.includes(query.slice(0, 4)))) || (query.length >= 2 && (d.title.includes(query.slice(0, 4)) || d.content.includes(query.slice(0, 4))))));
+
+      if (isSecret || isPol) {
+        if (hits.length === 0) {
+          state.gaps.unshift({ id: 'gap_' + Date.now(), query, reason: 'no_hit', askedBy: u.name, assignee: `${u.orgName}管理员`, status: 'open' });
+          state.chatMessages.push({
+            role: 'assistant', route: 'strict_refusal', routeLabel: '严格拒答 · 未找到',
+            text: '未在您有权查阅的有效知识库中找到相关资料（平台不提示“无权限”以防泄露存在性），已自动记录至【知识缺口工单】。', citations: []
+          });
+          state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'local_vllm (0_hits)', piiMasked: false, latencyMs: 195 };
+          addAudit('kb_query', 'local_vllm', `无命中/跨子公司隔离拦截 ${blocked} 份，触发拒答`);
+          renderAll();
+          return;
+        }
+        const doc = hits[0];
+        state.localCalls += 1;
+        state.chatMessages.push({
+          role: 'assistant', route: 'local_vllm', routeLabel: doc.classification === 'confidential' ? '本地 vLLM · 机密锁定' : '本地 vLLM · 制度溯源',
+          text: `依据《${doc.title}》（${doc.version}，${doc.location}）：\n\n${doc.content}`, citations: [doc]
+        });
+        state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'local_vllm', piiMasked: false, latencyMs: 610 };
+        addAudit('kb_query', 'local_vllm', `命中《${doc.title}》并返回水印引用`);
+        renderAll();
+        return;
+      }
+
+      const pii = maskPII(query);
+      if (state.airgapMode) {
+        state.localCalls += 1;
+        state.chatMessages.push({ role: 'assistant', route: 'local_vllm', routeLabel: '本地 vLLM · 气隙锁定', text: '【气隙模式本地生成】尊敬的客户您好，感谢关注华辰控股高端装备制造产品线，欢迎进一步交流技术方案。', citations: [] });
+        state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'local_vllm (airgap)', piiMasked: false, latencyMs: 490 };
+        addAudit('llm_call', 'local_vllm', `气隙模式本地回复：${pii.masked}`);
+      } else {
+        state.cloudCalls += 1;
+        if (pii.hit) state.piiMaskCount += 1;
+        state.chatMessages.push({
+          role: 'assistant', route: 'cloud_api', routeLabel: '国内云端专属 API · 非敏路由', piiNote: pii.hit ? '出云前已自动 PII 脱敏' : '',
+          text: `${pii.hit ? `【已脱敏后发往云端】“${pii.masked}”\n\n` : ''}尊敬的客户您好，感谢关注集团高端装备产品，我们拥有完善的质量体系与三大生产基地，期待为您提供定制化技术支持。`, citations: []
+        });
+        state.lastTrace = { user: `${u.name} (${u.empNo})`, sqlFilter: sql, filteredOut: blocked, route: 'cloud_api', piiMasked: pii.hit, latencyMs: 440 };
+        addAudit('llm_call', 'cloud_api', `非敏请求走云端：${pii.masked}`);
+      }
+      renderAll();
+    }
+
+    function renderInbox() {
+      const isAud = currentUser().role === 'auditor';
+      document.getElementById('inbox-list').innerHTML = state.inbox.map(item => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${item.status === 'pending' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${item.status === 'pending' ? '待处理' : '已完成'}</span>
+              <h3 class="text-sm font-bold text-slate-900">${item.title}</h3>
+            </div>
+            ${item.threadId ? `<span class="text-[10px] font-mono text-slate-400">LangGraph: ${item.threadId}</span>` : ''}
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${item.result || item.desc}</p>
+          ${item.status === 'pending' && !isAud ? `
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+              <input type="text" id="inb-note-${item.id}" placeholder="输入审批意见（将注入 Command.resume）..." class="flex-1 min-w-[200px] text-xs border border-slate-200 rounded-lg px-3 py-1.5" />
+              <button type="button" data-inb-approve="${item.id}" class="inb-approve-btn px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">批准并唤醒续跑</button>
+              <button type="button" data-inb-reject="${item.id}" class="inb-reject-btn px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs">退回</button>
+            </div>` : ''}
+        </div>`).join('');
+    }
+
+    function renderDMS() {
+      const u = currentUser();
+      const orgF = document.getElementById('kb-filter-org').value;
+      const docs = state.documents.filter(d => canAccessDoc(u, d) && (orgF === 'all' || d.org === orgF));
+      const box = document.getElementById('kb-sub-docs');
+      if (docs.length === 0) {
+        box.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">当前身份下该目录无可查阅文档（跨子公司与高密级已隐身）</div>`;
+      } else {
+        box.innerHTML = docs.map(d => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] px-2 py-0.5 rounded border font-medium ${CLS_META[d.classification].cls}">${CLS_META[d.classification].text}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded ${d.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${d.version} · ${d.status === 'active' ? '现行有效' : '已废止'}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900">${d.title}</h4>
+              <div class="text-[11px] text-slate-500 mt-1">${d.orgName} · ${d.drawingMeta || d.location}</div>
+            </div>
+            <div class="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2 text-xs">
+              <button type="button" data-preview-doc="${d.id}" class="preview-doc-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium">水印预览</button>
+              ${state.activePortal !== 'user' && u.role !== 'auditor' ? `<button type="button" data-toggle-dep="${d.id}" class="toggle-dep-btn px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">${d.status === 'active' ? '标为废止' : '恢复有效'}</button>` : ''}
+            </div>
+          </div>`).join('');
+      }
+
+      document.getElementById('gaps-table-body').innerHTML = state.gaps.map(g => `
+        <tr>
+          <td class="px-4 py-3 font-medium text-slate-800">${g.query}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[10px] ${g.reason === 'deprecated_only' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">${g.reason === 'deprecated_only' ? '废止版本' : '无命中'}</span></td>
+          <td class="px-4 py-3 text-slate-600">${g.askedBy}</td>
+          <td class="px-4 py-3 text-slate-600">${g.assignee}</td>
+          <td class="px-4 py-3">${g.status === 'open' ? '待补充' : '已闭环'}</td>
+          <td class="px-4 py-3 text-right">${g.status === 'open' && u.role !== 'auditor' ? `<button type="button" data-resolve-gap="${g.id}" class="resolve-gap-btn px-2.5 py-1 rounded bg-emerald-600 text-white">标为已补充</button>` : '<span class="text-slate-400">-</span>'}</td>
+        </tr>`).join('');
+    }
+
+    function renderStudio() {
+      document.querySelectorAll('.wf-node').forEach(n => n.classList.toggle('wf-node-selected', n.dataset.node === state.selectedNodeId));
+      const node = state.dslNodes[state.selectedNodeId];
+      document.getElementById('inspector-node-id').textContent = `${node.id} (${node.type})`;
+      const f = document.getElementById('inspector-fields');
+      if (node.id === 'kb_1') {
+        f.innerHTML = `<label class="block text-slate-600">相似度阈值：<strong>${node.config.score_threshold}</strong></label><input id="inp-th" type="range" min="0.4" max="0.9" step="0.05" value="${node.config.score_threshold}" class="w-full accent-indigo-600" />`;
+        document.getElementById('inp-th').addEventListener('input', e => { node.config.score_threshold = parseFloat(e.target.value); renderStudio(); });
+      } else if (node.id === 'code_1') {
+        f.innerHTML = `<div class="p-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 text-[11px]">无网 Docker 沙箱隔离执行</div><textarea id="inp-py" rows="4" class="w-full font-mono text-[11px] border border-slate-200 rounded-lg p-2">${node.config.code}</textarea>`;
+        document.getElementById('inp-py').addEventListener('input', e => { node.config.code = e.target.value; document.getElementById('dsl-preview').textContent = JSON.stringify(node, null, 2); });
+      } else {
+        f.innerHTML = `<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">节点 <strong>${node.id}</strong> 编译目标：LangGraph StateGraph。</div>`;
+      }
+      document.getElementById('dsl-preview').textContent = JSON.stringify(node, null, 2);
+    }
+
+    function renderMarketplace() {
+      const isAud = currentUser().role === 'auditor';
+      document.getElementById('mk-sub-catalog').innerHTML = state.marketItems.map(i => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${i.type}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded ${i.reviewLevel === 'three_tier' ? 'bg-purple-50 text-purple-700' : 'bg-emerald-50 text-emerald-700'}">${i.reviewLevel === 'three_tier' ? '三级评审通过' : '部门一级直批'}</span>
+            </div>
+            <h4 class="text-sm font-bold text-slate-900">${i.title}</h4>
+            <p class="text-xs text-slate-500 mt-1">${i.desc}</p>
+          </div>
+          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-500">${i.owner} · ${i.subs} 订阅</span>
+            <button type="button" data-sub-item="${i.id}" ${isAud ? 'disabled' : ''} class="sub-item-btn px-3 py-1 rounded-lg font-medium disabled:opacity-40 ${i.subscribed ? 'bg-slate-100 text-slate-600' : 'bg-indigo-600 text-white'}">${i.subscribed ? '已订阅' : '一键订阅'}</button>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('mk-sub-reviews').innerHTML = state.reviewQueue.length === 0
+        ? `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">暂无待审批申请</div>`
+        : state.reviewQueue.map(r => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm text-slate-900">${r.title}</div>
+              <div class="text-xs text-slate-500 mt-0.5">${r.owner} · 当前环节：<strong class="text-indigo-700">${r.stages[r.stageIdx]}</strong> (${r.stageIdx + 1}/${r.stages.length})</div>
+            </div>
+            <div class="flex gap-2 text-xs">
+              <button type="button" data-rev-pass="${r.id}" class="rev-pass-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">通过</button>
+              <button type="button" data-rev-reject="${r.id}" class="rev-reject-btn px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700">驳回</button>
+            </div>
+          </div>`).join('');
+
+      document.getElementById('tools-list').innerHTML = state.tools.map(t => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div><div class="font-bold text-slate-900">${t.name}</div><div class="text-[11px] text-slate-500">${t.cred} · ${t.scope}</div></div>
+          <button type="button" data-test-tool="${t.id}" class="test-tool-btn px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-medium">按当前身份试调用</button>
+        </div>`).join('');
+    }
+
+    function renderAdmin() {
+      const total = state.localCalls + state.cloudCalls;
+      document.getElementById('kpi-local-rate').textContent = `${total ? Math.round((state.localCalls / total) * 100) : 100}%`;
+      document.getElementById('kpi-fail-closed').textContent = state.failClosedCount;
+      document.getElementById('kpi-pii-count').textContent = state.piiMaskCount;
+      document.getElementById('kpi-audit-count').textContent = state.auditLogs.length;
+
+      const isAud = currentUser().role === 'auditor';
+      document.getElementById('adapter-cards').innerHTML = state.adapters.map(a => {
+        const active = a.id === state.identityProvider;
+        return `<button type="button" data-adapter="${a.id}" ${isAud ? 'disabled' : ''} class="adapter-btn text-left p-2.5 rounded-xl border transition disabled:opacity-60 ${
+          active ? 'border-indigo-600 bg-indigo-50/70' : 'border-slate-200 hover:bg-slate-50'
+        }">
+          <div class="flex items-center justify-between"><span class="font-bold text-slate-900">${a.name}</span>${active ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>' : ''}</div>
+          <div class="text-[10px] text-slate-500 mt-1">${a.desc}</div>
+        </button>`;
+      }).join('');
+
+      document.getElementById('airgap-pkg-list').innerHTML = state.airgapPackages.map(p => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <span class="font-mono font-semibold text-slate-800">${p.name} <span class="text-[10px] text-slate-400">SHA256:${p.sha256}</span></span>
+          <span class="text-indigo-700 font-medium">${p.status} · ${p.time}</span>
+        </div>`).join('');
+
+      document.getElementById('audit-table-body').innerHTML = state.auditLogs.map(l => `
+        <tr><td class="px-4 py-2.5 font-mono text-slate-500">${l.time}</td><td class="px-4 py-2.5 font-medium text-slate-800">${l.user}</td><td class="px-4 py-2.5 font-mono text-indigo-700">${l.action}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-mono ${l.route === 'blocked_fail_closed' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}">${l.route}</span></td><td class="px-4 py-2.5 text-slate-600">${l.detail}</td></tr>`).join('');
+    }
+
+    function openWatermark(docId) {
+      const doc = state.documents.find(d => d.id === docId);
+      const u = currentUser();
+      if (!doc || !canAccessDoc(u, doc)) { showToast('无权查阅该文档', 'error'); return; }
+      const stamp = `${u.name} ${u.empNo} ${new Date().toLocaleString('zh-CN', { hour12: false })}`;
+      document.getElementById('wm-doc-title').textContent = `${doc.title} (${doc.version})`;
+      document.getElementById('wm-doc-meta').textContent = `${doc.orgName} · 密级：${CLS_META[doc.classification].text} · ${doc.location}`;
+      document.getElementById('wm-doc-content').innerHTML = `${doc.drawingMeta ? `<div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 font-mono">${doc.drawingMeta}</div>` : ''}<p>${doc.content}</p>`;
+      document.getElementById('wm-stamp-footer').textContent = stamp;
+      document.getElementById('watermark-overlay').innerHTML = Array.from({ length: 12 }, () => `<div class="watermark-cell">${stamp}</div>`).join('');
+      const btn = document.getElementById('btn-wm-download');
+      if (doc.classification === 'confidential' && !doc.allowDownload) {
+        btn.textContent = '🔒 机密禁下载 · 提交站内审批';
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100';
+        btn.onclick = () => {
+          state.inbox.unshift({ id: 'inb_' + Date.now(), category: 'download_approval', status: 'pending', threadId: null, title: `【机密下载审批】${doc.title}`, desc: `${u.name} (${u.orgName}) 申请临时下载机密原件。`, result: null });
+          addAudit('doc_download_request', 'blocked_confidential', `申请下载机密文档《${doc.title}》，已推站内审批`);
+          showToast('机密文档禁止直接下载！已推送至【站内待办中心】等待主管审批。', 'warn');
+          renderAll();
+        };
+      } else {
+        btn.textContent = '下载原件';
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700';
+        btn.onclick = () => { addAudit('doc_download', 'allowed', `下载《${doc.title}》`); showToast(`已开始下载《${doc.title}》`, 'success'); };
+      }
+      addAudit('doc_preview', 'watermark_viewer', `带水印预览《${doc.title}》`);
+      document.getElementById('modal-watermark').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== EVENTS ====================
+    document.getElementById('btn-mobile-menu').addEventListener('click', () => document.getElementById('mobile-nav-drawer').classList.toggle('hidden'));
+    document.getElementById('btn-quick-inbox').addEventListener('click', () => {
+      if (getAllowedTabs(currentUser(), state.activePortal).includes('inbox')) { state.activeTab = 'inbox'; renderAll(); }
+      else showToast('当前视角未开放待办页，请切换至员工端查看', 'info');
+    });
+
+    document.getElementById('user-switcher').addEventListener('change', e => {
+      state.currentUserId = e.target.value;
+      const u = currentUser();
+      u.active = true;
+      if (u.role === 'user') { state.activePortal = 'user'; state.activeTab = 'workspace'; }
+      else if (u.role === 'auditor') { state.activePortal = 'admin'; state.activeTab = 'admin'; }
+      else if (u.role === 'platform_admin') { state.activePortal = 'admin'; state.activeTab = 'admin'; }
+      else { state.activePortal = 'dev'; state.activeTab = 'studio'; }
+      showToast(`已切换身份：${u.name}（${u.roleName}）`, 'info');
+      renderAll();
+    });
+
+    document.getElementById('toggle-airgap').addEventListener('change', e => { state.airgapMode = e.target.checked; addAudit('airgap_toggle', state.airgapMode ? 'local_vllm' : 'hybrid', `气隙模式=${state.airgapMode}`); renderAll(); });
+    document.getElementById('btn-exit-airgap').addEventListener('click', () => { state.airgapMode = false; renderAll(); });
+    document.getElementById('toggle-gpu-down').addEventListener('change', e => { state.localGpuDown = e.target.checked; showToast(state.localGpuDown ? '已模拟本地 GPU 宕机（测试 Fail-Closed）' : '本地 GPU 已恢复', state.localGpuDown ? 'warn' : 'success'); });
+    document.getElementById('btn-sim-disable').addEventListener('click', () => {
+      const u = currentUser();
+      u.active = !u.active;
+      if (!u.active) { addAudit('user_disabled', 'token_revoked', `停用账号 ${u.name}，旧 JWT 实时失效`); showToast(`已停用 ${u.name}，旧 JWT 立即返回 401`, 'error'); }
+      else showToast(`已恢复账号 ${u.name}`, 'success');
+      renderAll();
+    });
+
+    document.getElementById('chat-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('chat-input');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      handleAsk(q);
+    });
+    document.querySelectorAll('.quick-ask').forEach(b => b.addEventListener('click', () => handleAsk(b.dataset.q)));
+    document.getElementById('btn-clear-chat').addEventListener('click', () => { state.chatMessages = [state.chatMessages[0]]; renderWorkspace(); });
+
+    document.getElementById('btn-new-contract-from-inbox').addEventListener('click', () => {
+      const tid = 'lg_thread_' + Date.now().toString().slice(-5);
+      state.inbox.unshift({ id: 'inb_' + Date.now(), category: 'de_approval', status: 'pending', threadId: tid, title: '【数字员工断点审批】精密齿轮箱供货协议高风险确认', desc: '预付款比例 60% 超标，LangGraph 已 interrupt() 挂起等待站内审批唤醒。', result: null });
+      addAudit('de_interrupt', 'waiting_human', `新增站内断点待办 ${tid}`);
+      showToast('已生成新的数字员工断点待办', 'warn');
+      renderAll();
+    });
+
+    document.body.addEventListener('click', e => {
+      const pBtn = e.target.closest('.portal-btn');
+      if (pBtn) { state.activePortal = pBtn.dataset.portal; renderAll(); return; }
+      const nBtn = e.target.closest('.nav-item');
+      if (nBtn) { state.activeTab = nBtn.dataset.tab; document.getElementById('mobile-nav-drawer').classList.add('hidden'); renderAll(); return; }
+      const prev = e.target.closest('.preview-doc-btn');
+      if (prev) { openWatermark(prev.dataset.previewDoc); return; }
+      const dep = e.target.closest('.toggle-dep-btn');
+      if (dep) { const d = state.documents.find(x => x.id === dep.dataset.toggleDep); if (d) { d.status = d.status === 'active' ? 'deprecated' : 'active'; addAudit('doc_status', 'dms', `${d.title} -> ${d.status}`); renderAll(); } return; }
+      const gap = e.target.closest('.resolve-gap-btn');
+      if (gap) { const g = state.gaps.find(x => x.id === gap.dataset.resolveGap); if (g) { g.status = 'resolved'; renderAll(); } return; }
+      const wf = e.target.closest('.wf-node');
+      if (wf) { state.selectedNodeId = wf.dataset.node; renderStudio(); return; }
+      const app = e.target.closest('.inb-approve-btn');
+      if (app) {
+        const it = state.inbox.find(x => x.id === app.dataset.inbApprove);
+        const note = document.getElementById(`inb-note-${it.id}`)?.value.trim() || '同意放行。';
+        it.status = 'done';
+        it.result = it.threadId ? `【已调用 LangGraph Command.resume 唤醒续跑完成】审批意见：“${note}”` : `【已批准】已签发一次性安全下载链接（意见：“${note}”）`;
+        addAudit('in_app_approval', 'approved', `${it.title}：${note}`);
+        showToast('审批通过！已从站内待办自动唤醒下游流程', 'success');
+        renderAll();
+        return;
+      }
+      const rej = e.target.closest('.inb-reject-btn');
+      if (rej) {
+        const it = state.inbox.find(x => x.id === rej.dataset.inbReject);
+        it.status = 'done'; it.result = '【已退回修改】审批未通过。';
+        addAudit('in_app_approval', 'rejected', `退回 ${it.title}`);
+        renderAll();
+        return;
+      }
+      const sub = e.target.closest('.sub-item-btn');
+      if (sub) { const i = state.marketItems.find(x => x.id === sub.dataset.subItem); if (i) { i.subscribed = !i.subscribed; i.subs += i.subscribed ? 1 : -1; renderMarketplace(); } return; }
+      const rp = e.target.closest('.rev-pass-btn');
+      if (rp) {
+        const idx = state.reviewQueue.findIndex(r => r.id === rp.dataset.revPass);
+        if (idx >= 0) {
+          const r = state.reviewQueue[idx];
+          if (r.stageIdx + 1 < r.stages.length) r.stageIdx += 1;
+          else { state.reviewQueue.splice(idx, 1); state.marketItems.unshift({ id: 'mk_' + Date.now(), type: r.type, title: r.title, owner: r.owner, reviewLevel: r.level, subs: 1, subscribed: true, desc: '已通过分级审批并上架。' }); }
+          addAudit('market_review', 'approved', `评审通过 ${r.title}`);
+          renderAll();
+        }
+        return;
+      }
+      const rr = e.target.closest('.rev-reject-btn');
+      if (rr) { const idx = state.reviewQueue.findIndex(r => r.id === rr.dataset.revReject); if (idx >= 0) { state.reviewQueue.splice(idx, 1); renderAll(); } return; }
+      const tt = e.target.closest('.test-tool-btn');
+      if (tt) {
+        const u = currentUser();
+        const t = state.tools.find(x => x.id === tt.dataset.testTool);
+        const rows = u.isHqAdmin ? [{ subsidiary: '子公司A', sku: 'HX-2048-A1', stock: 42 }, { subsidiary: '子公司B', sku: 'HX-9900-B', stock: 18 }] : u.org === 'sub_a' ? [{ subsidiary: '子公司A', sku: 'HX-2048-A1', stock: 42 }] : [{ subsidiary: '子公司B', sku: 'HX-9900-B', stock: 18 }];
+        document.getElementById('tool-test-output').textContent = JSON.stringify({ tool: t.name, system_cred: 'AES-256 Decrypted ***', injected_user_context: { user: u.name, org: u.org, clearance: u.clearance }, records: rows }, null, 2);
+        addAudit('tool_call', 'dual_layer_auth', `试调用 ${t.name} 返回 ${rows.length} 条`);
+        return;
+      }
+      const adp = e.target.closest('.adapter-btn');
+      if (adp) {
+        state.identityProvider = adp.dataset.adapter;
+        addAudit('adapter_switch', state.identityProvider, `切换身份/通知适配器为 ${state.identityProvider}`);
+        showToast(`已切换可插拔适配器为：${state.identityProvider}（业务代码零改动）`, 'success');
+        renderAll();
+        return;
+      }
+    });
+
+    document.querySelectorAll('.kb-sub-btn').forEach(b => b.addEventListener('click', () => {
+      const s = b.dataset.kbSub;
+      document.querySelectorAll('.kb-sub-btn').forEach(x => x.className = `kb-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium ${x.dataset.kbSub === s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`);
+      document.getElementById('kb-sub-docs').classList.toggle('hidden', s !== 'docs');
+      document.getElementById('kb-sub-gaps').classList.toggle('hidden', s !== 'gaps');
+    }));
+    document.getElementById('kb-filter-org').addEventListener('change', renderDMS);
+
+    document.querySelectorAll('.studio-mode-btn').forEach(b => b.addEventListener('click', () => {
+      const m = b.dataset.studioMode;
+      document.querySelectorAll('.studio-mode-btn').forEach(x => x.className = `studio-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium ${x.dataset.studioMode === m ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`);
+      document.getElementById('studio-workflow-panel').classList.toggle('hidden', m !== 'workflow');
+      document.getElementById('studio-deepagent-panel').classList.toggle('hidden', m !== 'deep_agent');
+    }));
+
+    document.querySelectorAll('.mk-sub-btn').forEach(b => b.addEventListener('click', () => {
+      const s = b.dataset.mkSub;
+      document.querySelectorAll('.mk-sub-btn').forEach(x => x.className = `mk-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium ${x.dataset.mkSub === s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`);
+      document.getElementById('mk-sub-catalog').classList.toggle('hidden', s !== 'catalog');
+      document.getElementById('mk-sub-reviews').classList.toggle('hidden', s !== 'reviews');
+      document.getElementById('mk-sub-tools').classList.toggle('hidden', s !== 'tools');
+    }));
+
+    document.getElementById('btn-run-workflow').addEventListener('click', () => {
+      const log = document.getElementById('workflow-debug-log');
+      const steps = [
+        { id: 'start', msg: '[10ms] start -> query="HX-2048-A1 装配扭矩"' },
+        { id: 'kb_1', msg: '[140ms] kb_retrieve -> SQL Pre-filter 命中 1 条有效切片' },
+        { id: 'cond_1', msg: '[2ms] condition -> 命中 has_valid_hit' },
+        { id: 'code_1', msg: '[85ms] code_python (Docker network=none) -> {"doc_count": 1}' },
+        { id: 'llm_1', msg: '[390ms] llm -> 机密库锁定 local_vllm 生成回答' },
+        { id: 'reply_hit', msg: '[3ms] reply -> 带水印引用溯源输出完成' }
+      ];
+      log.innerHTML = '';
+      steps.forEach((s, i) => setTimeout(() => {
+        document.querySelectorAll('.wf-node').forEach(n => n.classList.remove('wf-node-running'));
+        const el = document.querySelector(`[data-node="${s.id}"]`);
+        if (el) el.classList.add('wf-node-running');
+        log.innerHTML += `<div class="text-emerald-300">${s.msg}</div>`;
+        if (i === steps.length - 1) setTimeout(() => el && el.classList.remove('wf-node-running'), 700);
+      }, i * 300));
+    });
+
+    document.getElementById('btn-test-sandbox-block').addEventListener('click', () => {
+      document.getElementById('workflow-debug-log').innerHTML = `<div class="text-amber-300">[sandbox-runner] 检测到外联调用 import urllib.request</div><div class="text-rose-400 font-bold">[BLOCKED] Docker network_mode=none 物理断网拦截成功</div>`;
+      addAudit('sandbox_violation', 'blocked_sandbox', '无网沙箱拦截 Python 代码节点外联');
+      showToast('无网沙箱成功拦截代码节点外联请求！', 'warn');
+    });
+
+    document.getElementById('btn-run-deepagent').addEventListener('click', () => {
+      const box = document.getElementById('deepagent-steps');
+      const steps = [
+        'Step 1 · 规划器拆解 3 个子任务（查质量库 / 查工艺参数 / 查 ERP 库存）',
+        'Step 2 · 命中机密工艺库 → 网关自动锁定 local_vllm 提取 88±3 N·m',
+        'Step 3 · 双层鉴权调用 ERP 工具返回当前子公司库存 42 台',
+        'Step 4 · 汇总生成带水印引用溯源的售前应答要点（4/10 步）'
+      ];
+      box.innerHTML = '';
+      steps.forEach((s, i) => setTimeout(() => { box.innerHTML += `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">${s}</div>`; }, i * 350));
+      addAudit('deep_agent_run', 'local_vllm', 'DeepAgent 完成 4 步自主规划');
+    });
+
+    document.getElementById('btn-close-wm').addEventListener('click', () => document.getElementById('modal-watermark').classList.add('hidden'));
+    document.getElementById('btn-open-upload').addEventListener('click', () => document.getElementById('modal-upload').classList.remove('hidden'));
+    ['btn-close-upload', 'btn-cancel-upload'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('modal-upload').classList.add('hidden')));
+    document.getElementById('form-upload').addEventListener('submit', e => {
+      e.preventDefault();
+      const org = document.getElementById('up-org').value;
+      const cls = document.getElementById('up-class').value;
+      const dno = document.getElementById('up-drawing-no').value.trim();
+      state.documents.unshift({
+        id: 'doc_' + Date.now(), title: document.getElementById('up-title').value.trim(), org,
+        orgName: { hq: '集团总部', sub_a: '子公司A · 研发工艺部', sub_b: '子公司B · 财务部' }[org],
+        classification: cls, version: 'v1.0', status: 'active', isDrawing: Boolean(dno),
+        drawingMeta: dno ? `图号: ${dno}` : null, location: dno ? `图号 ${dno}` : '全文第1节',
+        allowDownload: cls !== 'confidential', content: document.getElementById('up-content').value.trim()
+      });
+      document.getElementById('form-upload').reset();
+      document.getElementById('modal-upload').classList.add('hidden');
+      showToast('已入库并建立向量索引', 'success');
+      renderAll();
+    });
+
+    function updatePubHint() {
+      const three = document.getElementById('pub-vis').value === 'group' || document.getElementById('pub-has-tool').checked || document.getElementById('pub-has-secret').checked;
+      document.getElementById('pub-review-hint').textContent = three ? '自动判定：走【完整三级串行评审】' : '自动判定：走【部门管理员一级直批】';
+    }
+    ['pub-vis', 'pub-has-tool', 'pub-has-secret'].forEach(id => document.getElementById(id).addEventListener('change', updatePubHint));
+    document.getElementById('btn-open-publish').addEventListener('click', () => { updatePubHint(); document.getElementById('modal-publish').classList.remove('hidden'); });
+    ['btn-close-publish', 'btn-cancel-publish'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('modal-publish').classList.add('hidden')));
+    document.getElementById('form-publish').addEventListener('submit', e => {
+      e.preventDefault();
+      const three = document.getElementById('pub-vis').value === 'group' || document.getElementById('pub-has-tool').checked || document.getElementById('pub-has-secret').checked;
+      const u = currentUser();
+      state.reviewQueue.unshift({ id: 'rev_' + Date.now(), title: document.getElementById('pub-title').value.trim(), type: document.getElementById('pub-type').value, owner: u.name, vis: document.getElementById('pub-vis').value === 'group' ? '全集团' : '本部门', level: three ? 'three_tier' : 'single_dept', stageIdx: 0, stages: three ? ['信息化中心', '安全合规', '业务归口'] : ['部门管理员一级直批'] });
+      document.getElementById('form-publish').reset();
+      document.getElementById('modal-publish').classList.add('hidden');
+      showToast('示例试跑通过，已进入分级审批队列', 'success');
+      renderAll();
+    });
+
+    document.getElementById('btn-export-zls').addEventListener('click', () => {
+      const name = `zls_bundle_${Date.now().toString().slice(-5)}.zls`;
+      state.airgapPackages.unshift({ name, sha256: Math.random().toString(16).slice(2, 12), operator: currentUser().name, status: '已 AES-256 加密导出', time: nowStr() });
+      addAudit('airgap_export', 'ferry_media', `导出 ${name}`);
+      renderAdmin();
+    });
+    document.getElementById('btn-import-zls').addEventListener('click', () => {
+      const name = state.airgapPackages[0]?.name || 'zls_demo.zls';
+      state.airgapPackages.unshift({ name, sha256: state.airgapPackages[0]?.sha256 || 'a1b2c3', operator: currentUser().name, status: 'SHA-256 验签通过 · 本地向量重建完成', time: nowStr() });
+      addAudit('airgap_import', 'local_vllm', `涉密区验签导入 ${name}`);
+      renderAdmin();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
