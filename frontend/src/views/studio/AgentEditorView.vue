@@ -33,6 +33,22 @@ const pickerOpen = ref(false)
 const creating = ref(false)
 const newWf = ref({ name: '', description: '' })
 
+// 创建工作流：空白 / AI 生成
+const wfCreateTab = ref<'blank' | 'ai'>('blank')
+const aiWfBrief = ref('')
+const aiWfLoading = ref(false)
+const aiWfStep = ref('')
+const AI_WF_EXAMPLES = [
+  {
+    label: '制度审核',
+    text: '先检索集团制度库，命中有效条款就让大模型审核报销是否超标并回复，没命中就严格拒答并记录知识缺口',
+  },
+  {
+    label: '工艺故障诊断',
+    text: '检索工艺知识库判断设备故障，命中就给出维修建议并标注来源，没命中就提示未找到',
+  },
+]
+
 const form = reactive({
   system_prompt: '',
   model_id: 'auto_route',
@@ -229,6 +245,40 @@ async function createWorkflow() {
   }
 }
 
+async function aiGenerateWorkflow() {
+  if (aiWfBrief.value.trim().length < 2) {
+    ElMessage.warning('请用一句话描述工作流逻辑')
+    return
+  }
+  aiWfLoading.value = true
+  const steps = ['正在拆解节点…', '正在校验连线…', '正在自动排版…']
+  let idx = 0
+  aiWfStep.value = steps[0]
+  const timer = setInterval(() => {
+    idx = (idx + 1) % steps.length
+    aiWfStep.value = steps[idx]
+  }, 1200)
+  try {
+    const res = await api<any>('/api/v1/workflows/ai-generate', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: newWf.value.name.trim() || undefined,
+        requirement: aiWfBrief.value.trim(),
+      }),
+    })
+    pickerOpen.value = false
+    aiWfBrief.value = ''
+    ElMessage.success('已生成工作流，进入画布')
+    router.push(`/studio/workflows/${res.workflow_id}`)
+  } catch (e: any) {
+    ElMessage.error(e.message || 'AI 生成工作流失败')
+  } finally {
+    clearInterval(timer)
+    aiWfLoading.value = false
+    aiWfStep.value = ''
+  }
+}
+
 async function setMode(mode: 'autonomous' | 'chatflow') {
   if (mode === 'chatflow') {
     if (!isChatflow.value) pickerOpen.value = true
@@ -392,7 +442,7 @@ function goBack() {
           <div class="text-[12.5px] font-semibold text-ink flex items-center gap-1.5">
             <Icon name="chat" :size="14" /> 预览与调试
           </div>
-          <span class="text-[10px] text-ink-3 mono">SSE · LangGraph</span>
+          <span class="text-[10px] text-ink-3">实时预览</span>
         </div>
         <div v-if="agent" class="flex-1 min-h-0">
           <ChatPanel
@@ -529,15 +579,30 @@ function goBack() {
     <el-dialog v-model="pickerOpen" title="添加工作流" width="720px">
       <div class="grid grid-cols-[240px_1fr] gap-4 min-h-[320px]">
         <div class="border-r border-line pr-4">
-          <div class="text-[12px] font-semibold text-ink mb-1">创建工作流</div>
-          <div class="text-[10.5px] text-ink-3 leading-5 mb-3">新建空白画布（默认含开始 / 结束节点）</div>
-          <div class="space-y-2">
-            <input v-model="newWf.name" class="input" placeholder="工作流名称" />
-            <textarea v-model="newWf.description" class="textarea" rows="3" placeholder="描述（可选）"></textarea>
-            <button class="btn btn-primary w-full" :disabled="creating" @click="createWorkflow">
-              <Icon name="plus" :size="13" /> {{ creating ? '创建中…' : '创建并进入画布' }}
-            </button>
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-surface-2 mb-3">
+            <button class="flex-1 py-1.5 rounded-md text-[12px] font-medium transition" :class="wfCreateTab === 'blank' ? 'bg-white text-primary shadow-sm' : 'text-ink-3'" @click="wfCreateTab = 'blank'">空白创建</button>
+            <button class="flex-1 py-1.5 rounded-md text-[12px] font-medium transition" :class="wfCreateTab === 'ai' ? 'bg-white text-primary shadow-sm' : 'text-ink-3'" @click="wfCreateTab = 'ai'">✨ AI 生成</button>
           </div>
+          <template v-if="wfCreateTab === 'blank'">
+            <div class="text-[10.5px] text-ink-3 leading-5 mb-3">新建空白画布（默认含开始 / 结束节点）</div>
+            <div class="space-y-2">
+              <input v-model="newWf.name" class="input" placeholder="工作流名称" />
+              <textarea v-model="newWf.description" class="textarea" rows="3" placeholder="描述（可选）"></textarea>
+              <button class="btn btn-primary w-full" :disabled="creating" @click="createWorkflow">
+                <Icon name="plus" :size="13" /> {{ creating ? '创建中…' : '创建并进入画布' }}
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <input v-model="newWf.name" class="input mb-2" placeholder="工作流名称（可选）" />
+            <textarea v-model="aiWfBrief" class="textarea" rows="5" placeholder="描述流程逻辑，例如：先检索集团制度库，命中就让大模型审核并回复，没命中就拒答并记录知识缺口"></textarea>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button v-for="ex in AI_WF_EXAMPLES" :key="ex.label" class="text-[11px] px-2.5 py-1 rounded-full border border-line bg-white hover:border-indigo-300 hover:text-primary transition" @click="aiWfBrief = ex.text">{{ ex.label }}</button>
+            </div>
+            <button class="btn btn-primary w-full mt-3" :disabled="aiWfLoading" @click="aiGenerateWorkflow">
+              {{ aiWfLoading ? (aiWfStep || 'AI 生成中…') : '✨ AI 生成工作流' }}
+            </button>
+          </template>
         </div>
         <div class="min-w-0">
           <div class="flex items-center justify-between mb-2">

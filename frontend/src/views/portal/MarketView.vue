@@ -65,7 +65,7 @@ function openDetail(item: MarketItem) {
     <div class="page-head">
       <div>
         <div class="page-title">内部能力市场</div>
-        <div class="page-sub">应用 / 工具 / 知识包 / 模板 · 自动校验 · 分级审批 · 一键订阅</div>
+        <div class="page-sub">浏览并订阅集团内部能力</div>
       </div>
       <div class="flex items-center gap-2 text-[12px] text-ink-3">
         <Icon name="layers" :size="14" /> 已订阅 {{ subs.length }} 项
@@ -96,19 +96,10 @@ function openDetail(item: MarketItem) {
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white flex items-center justify-center shadow-md shadow-indigo-200">
             <Icon :name="typeMeta[item.item_type]?.icon || 'flow'" :size="18" />
           </div>
-          <div class="flex items-center gap-1.5">
-            <span class="tag tag-info">{{ reviewLabel[item.review_level] }}</span>
-            <span class="tag" :class="item.status === 'published' ? 'tag-ok' : 'tag-warn'">{{ item.status === 'published' ? '已上架' : item.status }}</span>
-          </div>
         </div>
         <div class="text-[14px] font-semibold text-ink mt-3">{{ item.title }}</div>
         <div class="text-[11.5px] text-ink-3 mt-1.5 leading-5 line-clamp-2 flex-1">{{ item.summary }}</div>
-        <div class="flex items-center gap-2 mt-3 text-[10.5px] text-ink-3">
-          <span class="tag tag-primary">{{ typeMeta[item.item_type]?.label }}</span>
-          <span>{{ visibilityLabel[item.visibility] || item.visibility }}</span>
-          <span class="mono">v{{ item.version }}</span>
-          <span class="ml-auto">by {{ item.owner_name || '—' }}</span>
-        </div>
+        <div class="text-[10.5px] text-ink-3 mt-3">发布：{{ item.owner_name || '—' }}</div>
         <div class="flex items-center gap-2 mt-4">
           <button class="btn btn-sm flex-1" @click="openDetail(item)">查看详情</button>
           <button
@@ -139,9 +130,6 @@ function openDetail(item: MarketItem) {
           <div><span class="text-ink-3">版本：</span>{{ detail.version }}</div>
           <div><span class="text-ink-3">上架人：</span>{{ detail.owner_name || '—' }}</div>
           <div><span class="text-ink-3">试跑：</span>{{ detail.sample_test_passed ? '通过' : '未通过' }}</div>
-        </div>
-        <div class="rounded-lg bg-indigo-50 border border-indigo-200 p-3 text-[11px] text-indigo-800 leading-5">
-          订阅后调用内部工具时，平台使用加密托管的系统凭据，但强制注入您本人的实时权限上下文做业务数据过滤，杜绝代理越权。
         </div>
       </div>
       <template #footer>

@@ -51,7 +51,7 @@ async function toggle(u: any) {
   try {
     await ElMessageBox.confirm(
       u.is_active
-        ? `停用 ${u.name}（${u.employee_no}）后其旧 JWT 将立即失效，确认？`
+        ? `停用 ${u.name}（${u.employee_no}）后其登录将立即失效，确认？`
         : `恢复 ${u.name} 的账号？`,
       u.is_active ? '停用账号' : '启用账号',
       { type: 'warning' },
@@ -70,7 +70,7 @@ async function toggle(u: any) {
     <div class="page-head">
       <div>
         <div class="page-title">组织与账号</div>
-        <div class="page-sub">集团总部 → 子公司 → 部门三级隔离 · 停用即时自增 token_version 吊销旧 JWT</div>
+        <div class="page-sub">集团总部 → 子公司 → 部门三级隔离 · 停用即时失效登录态</div>
       </div>
       <div class="flex items-center gap-2">
         <div class="relative w-[220px]">
@@ -106,7 +106,6 @@ async function toggle(u: any) {
             <button class="btn btn-sm" :class="u.is_active ? 'btn-danger' : 'btn-primary'" :disabled="u.id === auth.user?.id" @click="toggle(u)">
               {{ u.is_active ? '停用' : '启用' }}
             </button>
-            <div class="text-[9.5px] text-ink-3 mt-1 mono">tv={{ u.token_version }}</div>
           </div>
         </div>
         <div v-if="!filtered.length" class="empty">暂无用户</div>

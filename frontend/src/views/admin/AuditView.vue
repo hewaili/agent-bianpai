@@ -34,9 +34,9 @@ const actionLabel: Record<string, string> = {
 }
 
 const routeMeta: Record<string, { label: string; cls: string }> = {
-  local_vllm: { label: '本地推理', cls: 'tag-warn' },
-  cloud_api: { label: '云端 API', cls: 'tag-info' },
-  blocked_fail_closed: { label: 'Fail-Closed 阻断', cls: 'tag-danger' },
+  local_vllm: { label: '本地处理', cls: 'tag-warn' },
+  cloud_api: { label: '云端处理', cls: 'tag-info' },
+  blocked_fail_closed: { label: '安全阻断', cls: 'tag-danger' },
   blocked_sandbox: { label: '沙箱拦截', cls: 'tag-danger' },
 }
 
@@ -72,7 +72,7 @@ function toggle(id: number) {
     <div class="page-head">
       <div>
         <div class="page-title">全链路脱敏审计</div>
-        <div class="page-sub">登录 / 文档查阅 / 模型路由 / 工具调用 / 审批 / 摆渡全留痕，入出参自动 PII 脱敏</div>
+        <div class="page-sub">全链路操作留痕，敏感信息已自动脱敏</div>
       </div>
       <div class="flex items-center gap-2">
         <span v-if="readonly" class="tag tag-warn"><Icon name="shield" :size="12" /> 只读视角</span>
@@ -83,8 +83,8 @@ function toggle(id: number) {
 
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
       <div v-for="c in [
-        { label: 'Prompt Tokens', value: stats?.prompt_tokens ?? 0 },
-        { label: 'Completion Tokens', value: stats?.completion_tokens ?? 0 },
+        { label: '输入 Token', value: stats?.prompt_tokens ?? 0 },
+        { label: '输出 Token', value: stats?.completion_tokens ?? 0 },
         { label: '动作类型', value: (stats?.actions || []).length },
         { label: '路由类型', value: (stats?.routes || []).length },
       ]" :key="c.label" class="card card-pad !p-4">
@@ -101,9 +101,9 @@ function toggle(id: number) {
         </select>
         <select v-model="routeTarget" class="input !w-[170px] !h-8" @change="load">
           <option value="">全部路由</option>
-          <option value="local_vllm">local_vllm</option>
-          <option value="cloud_api">cloud_api</option>
-          <option value="blocked_fail_closed">blocked_fail_closed</option>
+          <option value="local_vllm">本地处理</option>
+          <option value="cloud_api">云端处理</option>
+          <option value="blocked_fail_closed">安全阻断</option>
         </select>
         <span class="text-[10.5px] text-ink-3 ml-auto">敏感字段已掩码：手机号 / 身份证 / 邮箱 / 客户编号 / 银行卡</span>
       </div>

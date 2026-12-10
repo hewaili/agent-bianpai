@@ -15,7 +15,7 @@ const collapsed = ref(false)
 
 const VIEW_META: Record<string, { label: string; icon: string; desc: string }> = {
   portal: { label: '员工端', icon: 'chat', desc: '统一问答 · 文档 · 待办 · 市场' },
-  studio: { label: '开发工作室', icon: 'flow', desc: '画布编排 · DeepAgent · 工具链' },
+  studio: { label: '开发工作室', icon: 'flow', desc: '画布编排 · 智能体 · 工具链' },
   admin: { label: '集团管理后台', icon: 'dashboard', desc: '网关 · 审批 · 摆渡 · 审计' },
   audit: { label: '合规审计端', icon: 'shield', desc: '全站只读 · 脱敏审计' },
 }
@@ -159,26 +159,6 @@ function logout() {
         </div>
       </div>
 
-      <div v-if="!collapsed" class="px-3 pt-4 pb-2">
-        <div class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/5 border border-white/5">
-          <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
-            <Icon :name="viewMeta.icon" :size="15" />
-          </span>
-          <div class="min-w-0">
-            <div class="text-[12px] font-semibold text-slate-100">{{ viewMeta.label }}</div>
-            <div class="text-[10px] text-slate-500 truncate">{{ viewMeta.desc }}</div>
-          </div>
-          <span
-            v-if="viewBadge(currentView) > 0"
-            class="ml-auto flex-none min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[10px] font-semibold flex items-center justify-center"
-            :class="inbox.hasHighPriority ? 'animate-pulse' : ''"
-            :title="`${viewBadge(currentView)} 条待处理`"
-          >
-            {{ viewBadge(currentView) > 99 ? '99+' : viewBadge(currentView) }}
-          </span>
-        </div>
-      </div>
-
       <nav class="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
         <router-link
           v-for="item in navItems"
@@ -231,11 +211,9 @@ function logout() {
           <div class="h-5 w-px bg-line"></div>
           <div class="min-w-0">
             <div class="text-[14px] font-semibold text-ink truncate">{{ title }}</div>
-            <div class="text-[11px] text-ink-3 truncate">{{ auth.user?.subsidiary_name }} · {{ auth.user?.dept_name }}</div>
           </div>
         </div>
         <div class="flex items-center gap-2.5">
-          <span class="tag tag-primary">{{ roleLabel }}</span>
           <button class="btn btn-sm relative" title="站内待办中心" @click="router.push('/portal/inbox')">
             <Icon name="inbox" :size="14" />
             <span
@@ -268,12 +246,6 @@ function logout() {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <div class="hidden md:flex items-center gap-2 pl-2 border-l border-line">
-            <span class="text-[12px] text-ink-2">{{ auth.user?.employee_no }}</span>
-            <span class="tag" :class="`tag-${auth.user?.clearance_level === 'confidential' ? 'danger' : auth.user?.clearance_level === 'internal' ? 'internal' : 'public'}`">
-              {{ clearanceLabel }}
-            </span>
-          </div>
         </div>
       </header>
 

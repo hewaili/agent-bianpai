@@ -111,28 +111,28 @@ async function quick(account: SeedAccount) {
           <div class="rounded-xl border border-white/10 bg-white/[0.04] p-4">
             <div class="text-indigo-300"><Icon name="flow" :size="18" /></div>
             <div class="text-white text-[13px] font-semibold mt-2">双引擎编排</div>
-            <div class="text-slate-400 text-[11px] mt-1">LangGraph Workflow + DeepAgent 自主规划</div>
+            <div class="text-slate-400 text-[11px] mt-1">可视化编排 + 自主规划</div>
           </div>
           <div class="rounded-xl border border-white/10 bg-white/[0.04] p-4">
             <div class="text-emerald-300"><Icon name="shield" :size="18" /></div>
-            <div class="text-white text-[13px] font-semibold mt-2">Fail-Closed 网关</div>
-            <div class="text-slate-400 text-[11px] mt-1">敏感请求锁死本地，绝不降级云端</div>
+            <div class="text-white text-[13px] font-semibold mt-2">安全优先网关</div>
+            <div class="text-slate-400 text-[11px] mt-1">敏感请求本地处理，绝不外泄</div>
           </div>
           <div class="rounded-xl border border-white/10 bg-white/[0.04] p-4">
             <div class="text-amber-300"><Icon name="book" :size="18" /></div>
             <div class="text-white text-[13px] font-semibold mt-2">权限前置检索</div>
-            <div class="text-slate-400 text-[11px] mt-1">SQL 级子公司 / 部门 / 密级过滤</div>
+            <div class="text-slate-400 text-[11px] mt-1">按组织 / 部门 / 密级精确过滤</div>
           </div>
           <div class="rounded-xl border border-white/10 bg-white/[0.04] p-4">
             <div class="text-violet-300"><Icon name="bot" :size="18" /></div>
-            <div class="text-white text-[13px] font-semibold mt-2">断点人工接管</div>
-            <div class="text-slate-400 text-[11px] mt-1">PostgresSaver 挂起 / 站内审批续跑</div>
+            <div class="text-white text-[13px] font-semibold mt-2">关键节点人工确认</div>
+            <div class="text-slate-400 text-[11px] mt-1">站内确认后自动续跑</div>
           </div>
         </div>
       </div>
 
       <div class="relative text-[11px] text-slate-500">
-        模块化单体 · Vue 3 + FastAPI + PostgreSQL 16 + pgvector · 无外部 IM 强绑定
+        企业私域 · 权限可控 · 全程可溯
       </div>
     </section>
 
@@ -145,7 +145,7 @@ async function quick(account: SeedAccount) {
 
         <div class="card card-pad !p-7">
           <div class="text-[19px] font-bold text-ink">登录企业门户</div>
-          <div class="text-[12px] text-ink-3 mt-1">独立账号密码 + JWT · 停用即时吊销</div>
+          <div class="text-[12px] text-ink-3 mt-1">独立账号密码 · 停用即时失效</div>
 
           <div class="mt-6 space-y-4">
             <div>
@@ -167,7 +167,7 @@ async function quick(account: SeedAccount) {
           <template v-if="demoEnabled">
             <div class="flex items-center justify-between mb-3">
               <div class="text-[12px] font-medium text-ink-2">一键切换演示角色</div>
-              <span class="tag tag-info">{{ mockAdapters ? 'USE_MOCK_ADAPTERS' : 'DEMO_SWITCH_ENABLED' }}</span>
+              <span class="tag tag-info">一键体验</span>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <button
@@ -193,7 +193,7 @@ async function quick(account: SeedAccount) {
           </div>
 
           <div class="mt-5 rounded-lg bg-surface-3 px-3 py-2.5 text-[11px] text-ink-3 leading-5">
-            默认密码：Admin@123 / Dev@123 / Fin@123 / Audit@123。审计员视角全站只读，后端写接口统一 403。
+            默认密码：Admin@123 / Dev@123 / Fin@123 / Audit@123。审计员视角全站只读。
           </div>
         </div>
 

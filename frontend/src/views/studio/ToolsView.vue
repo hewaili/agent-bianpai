@@ -80,7 +80,7 @@ async function createTool() {
   creating.value = true
   try {
     await api('/api/v1/tools', { method: 'POST', body: JSON.stringify(form.value) })
-    ElMessage.success('工具已注册，凭据已 AES-256-GCM 加密托管')
+    ElMessage.success('工具已注册，凭据已加密托管')
     createOpen.value = false
     form.value = {
       name: '',
@@ -105,7 +105,7 @@ async function createTool() {
     <div class="page-head">
       <div>
         <div class="page-title">工具链与测试台</div>
-        <div class="page-sub">OpenAPI / 自定义函数 / MCP · AES-256-GCM 凭据托管 · 双层鉴权防代理越权</div>
+        <div class="page-sub">OpenAPI / 自定义函数 / MCP · 凭据加密托管 · 按请求人权限过滤</div>
       </div>
       <button v-if="auth.isDeveloper" class="btn btn-primary" @click="createOpen = true"><Icon name="plus" :size="15" /> 注册工具</button>
     </div>
@@ -142,7 +142,7 @@ async function createTool() {
         <div class="px-5 py-3 border-b border-line flex items-center justify-between">
           <div>
             <div class="text-[12.5px] font-semibold text-ink">{{ selected?.name || '选择工具进行试调用' }}</div>
-            <div class="text-[10.5px] text-ink-3 mt-0.5">强制注入请求人 UserContext：{{ auth.user?.subsidiary_name }} / {{ auth.user?.dept_name }} / {{ auth.user?.clearance_level }}</div>
+            <div class="text-[10.5px] text-ink-3 mt-0.5">按请求人权限过滤：{{ auth.user?.subsidiary_name }} / {{ auth.user?.dept_name }} / {{ auth.user?.clearance_level }}</div>
           </div>
           <span class="tag tag-primary mono">{{ selected?.protocol || '—' }}</span>
         </div>
@@ -155,7 +155,7 @@ async function createTool() {
             <button class="btn btn-primary" :disabled="!selected || running" @click="runTest">
               <Icon name="play" :size="14" /> {{ running ? '调用中…' : '试调用' }}
             </button>
-            <span class="text-[11px] text-ink-3">凭据解密仅发生在服务端，响应不返回明文</span>
+            <span class="text-[11px] text-ink-3">凭据仅服务端使用，不在响应中返回</span>
           </div>
 
           <div v-if="result" class="rounded-xl border border-line overflow-hidden">
@@ -168,8 +168,8 @@ async function createTool() {
             <pre class="p-4 text-[11px] leading-5 text-ink-2 overflow-auto max-h-[320px] mono">{{ JSON.stringify(result.result, null, 2) }}</pre>
           </div>
           <div v-else class="rounded-xl bg-surface-2 border border-line p-4 text-[11.5px] text-ink-3 leading-6">
-            双层鉴权说明：平台用加密托管的系统凭据访问内部系统，但业务数据查询强制使用
-            <span class="text-ink font-medium">当前请求人</span> 的子公司 / 部门 / 密级过滤，绝不使用工具创建者身份绕过隔离。
+            调用内部系统时使用平台托管凭据，但数据始终按
+            <span class="text-ink font-medium">当前请求人</span> 的权限范围过滤。
           </div>
         </div>
       </div>
@@ -194,7 +194,7 @@ async function createTool() {
           <input v-model="form.data_scope_desc" class="input" />
         </div>
         <div>
-          <label class="field-label">系统凭据（AES-256-GCM 加密存储，不回传）</label>
+          <label class="field-label">系统凭据（加密存储，不回传）</label>
           <input v-model="form.credentials" class="input" placeholder="API Key / OAuth Secret" />
         </div>
         <div class="grid grid-cols-2 gap-3">

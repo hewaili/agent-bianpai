@@ -33,12 +33,14 @@ const props = withDefaults(
     agentId: string
     dsl?: any | null
     agentName?: string
+    opening?: string
     suggestions?: string[]
     height?: string
   }>(),
   {
     dsl: null,
     agentName: '',
+    opening: '',
     suggestions: () => [
       '出差住宿标准是多少？子公司是否适用？',
       'RV-3200 减速箱装配扭矩要求是多少？',
@@ -63,10 +65,10 @@ const expanded = ref<Record<number, boolean>>({})
 let controller: AbortController | null = null
 
 const routeLabel = computed(() => (route: string | null | undefined) => {
-  if (route === 'local_vllm') return { text: '本地推理（已锁死）', cls: 'tag-warn' }
-  if (route === 'cloud_api') return { text: '云端 API（已脱敏）', cls: 'tag-info' }
-  if (route === 'blocked_fail_closed') return { text: 'Fail-Closed 阻断', cls: 'tag-danger' }
-  return { text: '未调用模型', cls: 'tag-info' }
+  if (route === 'local_vllm') return { text: '本地安全处理', cls: 'tag-warn' }
+  if (route === 'cloud_api') return { text: '云端处理（已脱敏）', cls: 'tag-info' }
+  if (route === 'blocked_fail_closed') return { text: '已安全阻断', cls: 'tag-danger' }
+  return { text: '等待处理', cls: 'tag-info' }
 })
 
 function routeReasonLabel(reason?: string | null) {
@@ -209,7 +211,7 @@ defineExpose({ reset, send })
         </div>
         <div class="text-[16px] font-semibold text-ink mt-4">{{ agentName || '智能问答助手' }}</div>
         <div class="text-[12px] text-ink-3 mt-1 max-w-[380px] leading-6">
-          回答严格基于您有权查阅的有效资料，附带引用溯源；无命中时严格拒答并自动登记知识缺口。
+          {{ opening || '请描述你的问题，我会结合企业知识库作答并标注来源。' }}
         </div>
         <div class="flex flex-wrap justify-center gap-2 mt-5 max-w-[520px]">
           <button
@@ -252,10 +254,10 @@ defineExpose({ reset, send })
 
           <div v-if="m.role === 'assistant' && m.route" class="mt-2 flex items-center gap-2 flex-wrap">
             <span class="tag" :class="routeLabel(m.route).cls">{{ routeLabel(m.route).text }}</span>
-            <span v-if="m.piiMasked" class="tag tag-info">PII 已脱敏</span>
+            <span v-if="m.piiMasked" class="tag tag-info">敏感信息已保护</span>
             <button class="text-[11px] text-ink-3 hover:text-primary inline-flex items-center gap-1" @click="toggle(i)">
               <Icon name="branch" :size="12" />
-              {{ expanded[i] ? '收起运行轨迹' : `运行轨迹（${m.events?.filter((e) => e.type === 'node_start').length || 0} 节点）` }}
+              {{ expanded[i] ? '收起处理过程' : `处理过程（${m.events?.filter((e) => e.type === 'node_start').length || 0} 步）` }}
             </button>
           </div>
 
@@ -263,8 +265,7 @@ defineExpose({ reset, send })
             v-if="m.role === 'assistant' && m.forcedLocal"
             class="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-700 leading-5"
           >
-            命中敏感策略，已自动切回本地模型
-            <span class="text-amber-500">（{{ routeReasonLabel(m.routeReason) }}）</span>
+            已自动切换至更安全的处理方式
           </div>
 
           <div v-if="expanded[i] && m.events?.length" class="mt-2 rounded-xl border border-line bg-surface-2 p-3 space-y-1.5">
@@ -327,9 +328,8 @@ defineExpose({ reset, send })
           <Icon name="arrow" :size="15" /> 发送
         </button>
       </div>
-      <div class="text-[10px] text-slate-400 mt-1.5 flex items-center gap-2">
-        <span>严格拒答 · 引用溯源 · 出云 PII 脱敏</span>
-        <span class="ml-auto mono">SSE · LangGraph</span>
+      <div class="text-[10px] text-slate-400 mt-1.5">
+        内容基于企业知识库生成，请以原文为准
       </div>
     </div>
   </div>

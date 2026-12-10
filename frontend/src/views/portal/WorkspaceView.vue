@@ -29,9 +29,9 @@ const filtered = computed(() =>
 )
 
 const routeText = computed(() => {
-  if (lastRun.value.route === 'local_vllm') return { text: '本地推理（安全锁死）', cls: 'tag-warn' }
-  if (lastRun.value.route === 'cloud_api') return { text: '云端 API（已脱敏）', cls: 'tag-info' }
-  if (lastRun.value.route === 'blocked_fail_closed') return { text: 'Fail-Closed 阻断', cls: 'tag-danger' }
+  if (lastRun.value.route === 'local_vllm') return { text: '本地安全处理', cls: 'tag-warn' }
+  if (lastRun.value.route === 'cloud_api') return { text: '云端处理（已脱敏）', cls: 'tag-info' }
+  if (lastRun.value.route === 'blocked_fail_closed') return { text: '已安全阻断', cls: 'tag-danger' }
   return { text: '等待提问', cls: 'tag-info' }
 })
 
@@ -109,29 +109,11 @@ function kbCount(agent: AgentItem) {
             </span>
             <div class="min-w-0 flex-1">
               <div class="text-[12.5px] font-semibold text-ink truncate">{{ a.name }}</div>
-              <div class="text-[10px] text-ink-3 truncate">{{ a.mode === 'deep_agent' ? 'DeepAgent 自主规划' : 'Workflow 画布' }}</div>
             </div>
-            <span class="tag" :class="a.status === 'published' ? 'tag-ok' : 'tag-warn'">
-              {{ a.status === 'published' ? '已发布' : '草稿' }}
-            </span>
           </div>
           <div class="text-[11px] text-ink-3 mt-2 line-clamp-2 leading-5">{{ a.description || '暂无描述' }}</div>
-          <div class="flex items-center gap-3 mt-2 text-[10px] text-slate-400">
-            <span class="inline-flex items-center gap-1"><Icon name="book" :size="11" /> {{ kbCount(a) }} 个知识库</span>
-            <span class="inline-flex items-center gap-1"><Icon name="layers" :size="11" /> v{{ a.version }}</span>
-          </div>
         </button>
         <div v-if="!loading && filtered.length === 0" class="empty">暂无可用智能体</div>
-      </div>
-      <div class="p-3 border-t border-line bg-surface-2">
-        <div class="rounded-lg bg-white border border-line p-2.5">
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-ink-2">
-            <Icon name="shield" :size="13" class="text-emerald-600" /> 权限前置过滤已启用
-          </div>
-          <div class="text-[10px] text-ink-3 mt-1 leading-4">
-            检索 SQL 强制拼接子公司 / 部门 / 密级条件，无权时统一返回“未找到”。
-          </div>
-        </div>
       </div>
     </aside>
 
@@ -143,7 +125,6 @@ function kbCount(agent: AgentItem) {
           </span>
           <div class="min-w-0">
             <div class="text-[13px] font-semibold text-ink truncate">{{ selected?.name || '选择智能体' }}</div>
-            <div class="text-[10px] text-ink-3">{{ selected?.mode === 'deep_agent' ? 'DeepAgent 多步规划' : 'LangGraph Workflow' }} · 版本 v{{ selected?.version || 1 }}</div>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -157,6 +138,7 @@ function kbCount(agent: AgentItem) {
           :key="selected.id"
           :agent-id="selected.id"
           :agent-name="selected.name"
+          :opening="selected.opening_statement || ''"
           :dsl="null"
           @citation-click="openCitation"
           @run-complete="onRunComplete"
@@ -185,11 +167,11 @@ function kbCount(agent: AgentItem) {
           <div class="grid grid-cols-2 gap-2">
             <div class="rounded-lg bg-surface-2 p-2">
               <div class="text-[16px] font-bold text-ink">{{ nodeCount }}</div>
-              <div class="text-[10px] text-ink-3">执行节点</div>
+              <div class="text-[10px] text-ink-3">处理步骤</div>
             </div>
             <div class="rounded-lg bg-surface-2 p-2">
               <div class="text-[16px] font-bold text-ink">{{ totalLatency }}<span class="text-[10px] font-normal text-ink-3">ms</span></div>
-              <div class="text-[10px] text-ink-3">节点耗时</div>
+              <div class="text-[10px] text-ink-3">处理耗时</div>
             </div>
           </div>
         </div>
@@ -217,16 +199,6 @@ function kbCount(agent: AgentItem) {
               </div>
             </button>
           </div>
-        </div>
-
-        <div class="rounded-xl bg-slate-900 text-slate-300 p-3">
-          <div class="text-[11px] font-semibold text-white flex items-center gap-1.5"><Icon name="shield" :size="13" /> 安全红线</div>
-          <ul class="mt-2 space-y-1.5 text-[10px] leading-4 text-slate-400">
-            <li>· 敏感问题强制本地模型，本地故障返回 503</li>
-            <li>· 无命中严格拒答并登记知识缺口</li>
-            <li>· 出云前手机号 / 身份证 / 邮箱自动脱敏</li>
-            <li>· 原文预览叠加姓名工号时间水印</li>
-          </ul>
         </div>
       </div>
     </aside>

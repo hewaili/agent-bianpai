@@ -8,10 +8,10 @@ export interface NodeMeta {
 
 export const NODE_TYPES: NodeMeta[] = [
   { type: 'start', label: '开始', icon: 'play', color: '#059669', desc: '定义输入变量' },
-  { type: 'kb_retrieve', label: '知识检索', icon: 'book', color: '#2563eb', desc: '权限前置混合检索' },
-  { type: 'tool_call', label: '工具调用', icon: 'tools', color: '#7c3aed', desc: '双层鉴权工具' },
-  { type: 'code_python', label: 'Python 代码', icon: 'code', color: '#db2777', desc: '无网沙箱执行' },
-  { type: 'llm', label: '大模型', icon: 'spark', color: '#4f46e5', desc: 'Fail-Closed 路由' },
+  { type: 'kb_retrieve', label: '知识检索', icon: 'book', color: '#2563eb', desc: '按权限检索' },
+  { type: 'tool_call', label: '工具调用', icon: 'tools', color: '#7c3aed', desc: '鉴权后调用' },
+  { type: 'code_python', label: 'Python 代码', icon: 'code', color: '#db2777', desc: '隔离环境执行' },
+  { type: 'llm', label: '大模型', icon: 'spark', color: '#4f46e5', desc: '安全路由' },
   { type: 'condition', label: '条件分支', icon: 'branch', color: '#d97706', desc: '字段条件分流' },
   { type: 'assign', label: '变量赋值', icon: 'variable', color: '#0d9488', desc: '写入运行时变量' },
   { type: 'input', label: '输入', icon: 'download', color: '#0284c7', desc: '读取会话输入变量' },

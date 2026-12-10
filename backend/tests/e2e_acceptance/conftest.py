@@ -29,6 +29,8 @@ CASE_TITLES: dict[str, str] = {
     "A-06": "审计员所有写接口统一 403",
     "A-07": "AI 创建智能体返回合法 AgentDraftSchema",
     "A-08": "AI 创建跨子公司不推荐他人机密知识库",
+    "A-09": "AI 工作流图安检拦截环路与越权知识库",
+    "A-10": "AI 生成工作流可编译并通过试运行",
 }
 
 _CASE_RE = re.compile(r"test_(u\d{2}|d\d{2}|a\d{2})_", re.IGNORECASE)

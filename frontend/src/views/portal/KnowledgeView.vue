@@ -113,8 +113,8 @@ async function submitUpload() {
     form.append('folder_path', uploadForm.value.folder_path)
     form.append('is_drawing', String(uploadForm.value.is_drawing))
     form.append('drawing_metadata', uploadForm.value.drawing_metadata || '{}')
-    const res = await api<any>('/api/v1/kb/documents', { method: 'POST', body: form })
-    ElMessage.success(`已入库，切分 ${res.chunks} 个切片并完成向量索引`)
+    await api<any>('/api/v1/kb/documents', { method: 'POST', body: form })
+    ElMessage.success('已上传并完成索引')
     uploadOpen.value = false
     uploadFile.value = null
     uploadForm.value.title = ''
@@ -157,7 +157,7 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
     <div class="page-head">
       <div>
         <div class="page-title">知识库与文档</div>
-        <div class="page-sub">统一轻量 DMS · 权限前置检索 · 水印预览 · 知识缺口闭环</div>
+        <div class="page-sub">统一管理知识库、文档与图纸</div>
       </div>
       <div class="flex items-center gap-2">
         <button v-if="canEdit" class="btn" @click="kbOpen = true"><Icon name="folder" :size="15" /> 新建知识库</button>
@@ -217,7 +217,7 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
               </button>
             </div>
           </div>
-          <div v-if="!filteredDocs.length" class="empty">暂无可见文档（无权文档不会出现在列表，也不返回 403）</div>
+          <div v-if="!filteredDocs.length" class="empty">暂无可查看的文档</div>
         </template>
 
         <template v-else-if="tab === 'gaps'">
@@ -235,7 +235,7 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
               <span v-else class="text-[11px] text-ink-3">已处理</span>
             </div>
           </div>
-          <div v-if="!gaps.length" class="empty">暂无知识缺口，严格拒答时会自动生成工单</div>
+          <div v-if="!gaps.length" class="empty">暂无知识缺口记录</div>
         </template>
 
         <template v-else>
@@ -249,7 +249,6 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
               <div class="text-[11px] text-ink-3 mt-1 line-clamp-2 leading-5">{{ kb.description || '暂无描述' }}</div>
               <div class="mt-3 flex items-center gap-3 text-[11px] text-ink-3">
                 <span class="inline-flex items-center gap-1"><Icon name="file" :size="12" /> {{ kbDocCount(kb.id) }} 篇文档</span>
-                <span class="mono">{{ kb.embedding_model }}</span>
               </div>
             </div>
             <div v-if="!kbs.length" class="empty col-span-full">暂无可见知识库</div>
@@ -290,7 +289,7 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
           <div>
             <label class="field-label">类型</label>
             <label class="flex items-center gap-2 h-9 text-[12px] text-ink-2">
-              <input v-model="uploadForm.is_drawing" type="checkbox" /> 工程图纸（元数据 + 工艺文本）
+              <input v-model="uploadForm.is_drawing" type="checkbox" /> 工程图纸
             </label>
           </div>
         </div>
@@ -325,7 +324,7 @@ const reasonLabel: Record<string, string> = { no_hit: '无命中', deprecated_on
               </button>
             </div>
             <span v-else class="text-[11px] text-ink-3 leading-5">
-              点击左侧「+」上传文件，支持 pdf / docx / xlsx / pptx / md / dwg 等
+              支持 pdf / docx / xlsx / pptx / md / dwg
             </span>
           </div>
         </div>
