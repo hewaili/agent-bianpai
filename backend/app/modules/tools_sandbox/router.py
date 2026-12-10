@@ -12,7 +12,7 @@ from app.core.database import get_db
 from app.core.deps import UserContext, get_current_user, require_roles
 from app.core.response import AppError, ok
 from app.core.security import encrypt_secret
-from app.db.models import Tool
+from app.db.models import AuditLog, Tool
 from app.modules.tools_sandbox.executor import pick_mock_endpoint, tool_executor
 
 router = APIRouter(prefix="/api/v1/tools", tags=["M4 工具链与沙箱"])
@@ -47,6 +47,68 @@ def _tool_dict(t: Tool) -> dict:
         "qps_limit": t.qps_limit,
         "daily_quota": t.daily_quota,
     }
+
+
+@router.get("/stats")
+async def tool_health_stats(
+    ctx: UserContext = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+):
+    """L-08b 工具健康巡检：按工具聚合调用量 / 成功率 / 平均耗时 / 近 7 日趋势。"""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import func
+
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    rows = (
+        await db.execute(
+            select(
+                AuditLog.target_id.label("tool_id"),
+                AuditLog.status,
+                func.count().label("cnt"),
+                func.avg(AuditLog.latency_ms).label("avg_ms"),
+            )
+            .where(AuditLog.action_type == "tool_call", AuditLog.created_at >= week_ago)
+            .group_by(AuditLog.target_id, AuditLog.status)
+        )
+    ).all()
+    daily = (
+        await db.execute(
+            select(
+                AuditLog.target_id.label("tool_id"),
+                func.date(AuditLog.created_at).label("day"),
+                AuditLog.status,
+                func.count().label("cnt"),
+            )
+            .where(AuditLog.action_type == "tool_call", AuditLog.created_at >= week_ago)
+            .group_by(AuditLog.target_id, func.date(AuditLog.created_at), AuditLog.status)
+        )
+    ).all()
+    tools = {str(t.id): t for t in (await db.execute(select(Tool))).scalars()}
+    agg: dict[str, dict] = {
+        tid: {"tool_id": tid, "tool_name": t.name, "total": 0, "failed": 0, "avg_latency_ms": 0, "trend": {}}
+        for tid, t in tools.items()
+    }
+    for r in rows:
+        entry = agg.get(str(r.tool_id))
+        if not entry:
+            continue
+        entry["total"] += r.cnt
+        if r.status != "ok":
+            entry["failed"] += r.cnt
+        if r.avg_ms is not None:
+            entry["avg_latency_ms"] = round(
+                (entry["avg_latency_ms"] * (entry["total"] - r.cnt) + float(r.avg_ms) * r.cnt) / entry["total"], 1
+            )
+    for r in daily:
+        entry = agg.get(str(r.tool_id))
+        if not entry:
+            continue
+        day = entry["trend"].setdefault(r.day, {"ok": 0, "error": 0})
+        day["error" if r.status != "ok" else "ok"] += r.cnt
+    for entry in agg.values():
+        entry["success_rate"] = round((entry["total"] - entry["failed"]) / entry["total"] * 100, 1) if entry["total"] else None
+        entry["trend"] = dict(sorted(entry["trend"].items()))
+    return ok(sorted(agg.values(), key=lambda x: -(x["total"])))
 
 
 @router.get("")

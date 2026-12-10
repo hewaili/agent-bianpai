@@ -34,6 +34,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'workflows/:id', name: 'studio-workflow', component: () => import('@/views/studio/WorkflowCanvasView.vue'), meta: { view: 'studio', title: '工作流画布', icon: 'flow', hideNav: true } },
       { path: 'tools', name: 'studio-tools', component: () => import('@/views/studio/ToolsView.vue'), meta: { view: 'studio', title: '工具链与测试台', icon: 'tools' } },
       { path: 'digital-employees', name: 'studio-de', component: () => import('@/views/studio/DigitalEmployeeView.vue'), meta: { view: 'studio', title: '数字员工', icon: 'bot' } },
+      { path: 'requests', name: 'studio-requests', component: () => import('@/views/studio/RequestView.vue'), meta: { view: 'studio', title: '需求与反馈', icon: 'review' } },
     ],
   },
   {
@@ -45,6 +46,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'overview', name: 'admin-overview', component: () => import('@/views/admin/OverviewView.vue'), meta: { view: 'admin', title: '运营总览', icon: 'dashboard' } },
       { path: 'review', name: 'admin-review', component: () => import('@/views/admin/ReviewView.vue'), meta: { view: 'admin', title: '市场上架审批', icon: 'review' } },
       { path: 'users', name: 'admin-users', component: () => import('@/views/admin/UsersView.vue'), meta: { view: 'admin', title: '组织与账号', icon: 'users' } },
+      { path: 'billing', name: 'admin-billing', component: () => import('@/views/admin/BillingView.vue'), meta: { view: 'admin', title: '成本与预算', icon: 'layers' } },
+      { path: 'requests', name: 'admin-requests', component: () => import('@/views/admin/RequestAdminView.vue'), meta: { view: 'admin', title: '需求与反馈治理', icon: 'review' } },
       { path: 'airgap', name: 'admin-airgap', component: () => import('@/views/admin/AirgapView.vue'), meta: { view: 'admin', title: '涉密离线摆渡', icon: 'package' } },
       { path: 'audit', name: 'admin-audit', component: () => import('@/views/admin/AuditView.vue'), meta: { view: 'admin', title: '全链路审计', icon: 'shield' } },
     ],
@@ -56,6 +59,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', redirect: '/audit/logs' },
       { path: 'logs', name: 'audit-logs', component: () => import('@/views/admin/AuditView.vue'), meta: { view: 'audit', title: '合规审计日志', icon: 'shield', readonly: true } },
+      { path: 'billing', name: 'audit-billing', component: () => import('@/views/admin/BillingView.vue'), meta: { view: 'audit', title: '成本与预算', icon: 'layers', readonly: true } },
+      { path: 'requests', name: 'audit-requests', component: () => import('@/views/admin/RequestAdminView.vue'), meta: { view: 'audit', title: '需求与反馈治理', icon: 'review', readonly: true } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/portal/workspace' },

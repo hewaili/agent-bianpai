@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/http'
 import type { AgentItem, AiDraft, KnowledgeBase, ToolItem } from '@/api/types'
 import Icon from '@/components/Icon.vue'
 
 const router = useRouter()
+const route = useRoute()
 const agents = ref<AgentItem[]>([])
 const loading = ref(false)
 const filter = ref('')
@@ -67,7 +68,15 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  // 需求认领后跳转：预填标题与描述并直接打开创建弹窗
+  if (route.query.draft_title) {
+    form.value.name = String(route.query.draft_title).slice(0, 100)
+    form.value.description = String(route.query.draft_desc || '').slice(0, 500)
+    formOpen.value = true
+  }
+})
 
 async function removeAgent(agent: AgentItem) {
   try {

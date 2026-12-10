@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.core.deps import UserContext
 from app.core.pii_masker import contains_sensitive, mask_text
 from app.core.response import AppError
+from app.modules.ai_gateway import billing_service as billing
 
 CLEARANCE_RANK = {"public": 0, "internal": 1, "confidential": 2}
 
@@ -132,6 +133,9 @@ class AIGateway:
         route = str(decision["route"])
         timer = Timer()
 
+        # 预算硬拦截预检：超限直接 429（SSE 入口已在路由层先拦一次，此处为统一入口兜底）
+        await billing.precheck_budget(db, user, target_id=target_id)
+
         # 出云前 PII 脱敏（本地模型不出域，保留原文）
         outbound = messages
         pii_masked = False
@@ -192,6 +196,8 @@ class AIGateway:
         answer = "".join(text_parts)
         prompt_tokens = approx_tokens(" ".join(m["content"] for m in outbound))
         completion_tokens = approx_tokens(answer)
+        # 计量入账：估算费用 -> Redis 部门月度累加 -> 80% 预警（去重）
+        metering = await billing.account_usage(db, user, model_name, prompt_tokens, completion_tokens)
         await write_audit(
             db,
             action_type="llm_call",
@@ -203,6 +209,9 @@ class AIGateway:
             target_id=target_id,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            total_tokens=metering["total_tokens"],
+            model_name=model_name,
+            estimated_cost_cny=metering["estimated_cost_cny"],
             latency_ms=timer.ms,
             trace_id=trace_id,
         )
@@ -218,6 +227,8 @@ class AIGateway:
             "model_name": model_name,
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
+            "total_tokens": metering["total_tokens"],
+            "estimated_cost_cny": metering["estimated_cost_cny"],
             "latency_ms": timer.ms,
         }
 
@@ -265,6 +276,13 @@ class AIGateway:
         decision = route_decision(requirement, kb_max_classification)
         route = str(decision["route"])
 
+        # 预算硬拦截预检（AI 草稿同样计入部门消耗）
+        await billing.precheck_budget(db, user, target_id=target_id)
+
+        model_name = (
+            settings.local_llm_model if route == "local_vllm" else settings.cloud_llm_model
+        )
+
         outbound = messages
         pii_masked = False
         if route == "cloud_api":
@@ -289,6 +307,13 @@ class AIGateway:
         except CloudModelUnavailableError as exc:
             error = str(exc)
 
+        prompt_tokens = approx_tokens(" ".join(m["content"] for m in outbound)) if not error else 0
+        completion_tokens = approx_tokens(text) if not error else 0
+        metering = (
+            await billing.account_usage(db, user, model_name, prompt_tokens, completion_tokens)
+            if not error
+            else {"estimated_cost_cny": 0.0, "total_tokens": 0}
+        )
         await write_audit(
             db,
             action_type="llm_call",
@@ -300,6 +325,11 @@ class AIGateway:
                 "blocked_fail_closed" if error and route == "local_vllm" else route
             ),
             target_id=target_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=metering["total_tokens"],
+            model_name=model_name,
+            estimated_cost_cny=metering["estimated_cost_cny"],
             latency_ms=timer.ms,
         )
         await db.commit()

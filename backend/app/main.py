@@ -23,12 +23,15 @@ from app.modules.agent_engine.workflow_router import router as workflow_router
 from app.modules.ai_gateway.router import router as gateway_router
 from app.modules.airgap.router import router as airgap_router
 from app.modules.audit_ops.router import router as audit_router
+from app.modules.audit_ops.billing_router import router as billing_router
 from app.modules.auth_org.router import router as auth_router
 from app.modules.digital_employee.inbox_router import router as inbox_router
 from app.modules.digital_employee.router import router as de_router
+from app.modules.digital_employee.scheduler import shutdown_scheduler, start_scheduler
 from app.modules.digital_employee.service import checkpointer_kind, init_checkpointer
 from app.modules.dms_kb.router import router as dms_router
 from app.modules.marketplace.router import router as market_router
+from app.modules.marketplace.request_router import router as market_request_router
 from app.modules.tools_sandbox.router import router as tools_router
 
 if sys.platform == "win32":
@@ -39,8 +42,10 @@ if sys.platform == "win32":
 async def lifespan(app: FastAPI):
     await bootstrap()
     kind = await init_checkpointer()
-    print(f"[LingShu] 启动完成 · AIRGAP_MODE={settings.airgap_mode} · Checkpointer={kind}")
+    cron_count = await start_scheduler()
+    print(f"[LingShu] 启动完成 · AIRGAP_MODE={settings.airgap_mode} · Checkpointer={kind} · 定时数字员工={cron_count}")
     yield
+    shutdown_scheduler()
 
 
 app = FastAPI(
@@ -82,8 +87,10 @@ for r in (
     de_router,
     inbox_router,
     market_router,
+    market_request_router,
     airgap_router,
     audit_router,
+    billing_router,
 ):
     app.include_router(r)
 

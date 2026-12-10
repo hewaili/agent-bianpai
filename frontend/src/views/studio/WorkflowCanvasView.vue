@@ -123,6 +123,27 @@ function applyTestSet(id: string) {
   runForm.value = next
 }
 
+// —— L-06 评测报告 ——
+const evalOpen = ref(false)
+const evaluating = ref(false)
+const evalReport = ref<any>(null)
+
+async function runEvaluate() {
+  if (!testSets.value.length) {
+    ElMessage.warning('尚无测试集，请先新建测试集')
+    return
+  }
+  evaluating.value = true
+  try {
+    evalReport.value = await api<any>(`/api/v1/workflows/${workflowId}/evaluate`, { method: 'POST' })
+    evalOpen.value = true
+  } catch (e: any) {
+    ElMessage.error(e.message || '评测失败')
+  } finally {
+    evaluating.value = false
+  }
+}
+
 async function loadTestSets() {
   try {
     testSets.value = await api<WorkflowTestSet[]>(`/api/v1/workflows/${workflowId}/test-sets`)
@@ -811,7 +832,10 @@ function handleRunEvent(evt: SseEvent) {
             <div class="space-y-0.5">
               <div class="flex items-center justify-between px-1.5 pb-1">
                 <span class="text-[10px] text-ink-3">测试集（{{ testSets.length }}）</span>
-                <button class="text-[10.5px] text-primary" @click="openNewSet">+ 新建</button>
+                <span class="flex items-center gap-2">
+                  <button class="text-[10.5px] text-primary" title="批量跑全部测试集并输出通过率报告" @click="runEvaluate">评测报告</button>
+                  <button class="text-[10.5px] text-primary" @click="openNewSet">+ 新建</button>
+                </span>
               </div>
               <button
                 class="set-item"
@@ -985,6 +1009,44 @@ function handleRunEvent(evt: SseEvent) {
         <button class="btn btn-primary" :disabled="savingSet" @click="saveTestSet">
           {{ savingSet ? '保存中…' : '保存' }}
         </button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="evalOpen" title="评测报告（黄金集批量回归）" width="620px">
+      <div v-if="evalReport" class="space-y-3">
+        <div class="flex items-center gap-4">
+          <div class="text-center flex-none">
+            <div
+              class="text-[30px] font-bold leading-none"
+              :class="evalReport.pass_rate >= 80 ? 'text-emerald-600' : evalReport.pass_rate >= 50 ? 'text-amber-500' : 'text-red-500'"
+            >{{ evalReport.pass_rate }}%</div>
+            <div class="text-[10px] text-ink-3 mt-1">通过率</div>
+          </div>
+          <div class="text-[11.5px] text-ink-2 leading-6">
+            工作流：{{ evalReport.workflow_name }}<br />
+            通过 {{ evalReport.passed }} / {{ evalReport.total }} 条 · 评测人：{{ evalReport.evaluated_by }}
+          </div>
+        </div>
+        <div class="space-y-1.5 max-h-[320px] overflow-y-auto">
+          <div
+            v-for="r in evalReport.results"
+            :key="r.test_set_id"
+            class="px-3 py-2 rounded-lg border border-line flex items-start justify-between gap-2"
+          >
+            <div class="min-w-0">
+              <div class="text-[11.5px] font-medium text-ink truncate">{{ r.name }}</div>
+              <div v-if="r.error" class="text-[10px] text-red-500 mt-0.5">执行异常：{{ r.error }}</div>
+              <div v-else-if="r.missing_keywords.length" class="text-[10px] text-amber-600 mt-0.5">
+                缺失关键词：{{ r.missing_keywords.join('、') }}
+              </div>
+              <div v-else class="text-[10px] text-ink-3 mt-0.5 truncate">{{ r.reply_preview }}</div>
+            </div>
+            <span class="tag flex-none" :class="r.passed ? 'tag-ok' : 'tag-danger'">{{ r.passed ? '通过' : '未通过' }}</span>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-primary" @click="evalOpen = false">关闭</button>
       </template>
     </el-dialog>
   </div>

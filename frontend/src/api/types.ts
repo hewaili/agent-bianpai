@@ -180,13 +180,28 @@ export interface AuditItem {
   created_at: string
 }
 
+export interface DeTriggerConfig {
+  type: 'manual' | 'cron' | 'webhook'
+  cron?: string
+  input_payload?: Record<string, any>
+  enabled?: boolean
+  webhook_secret?: string
+}
+
 export interface DigitalEmployeeItem {
   id: string
   role_name: string
   agent_id: string
   agent_name: string
-  trigger_config: any
+  trigger_config: DeTriggerConfig
   escalation_rules: any
+}
+
+export interface DeWebhookInfo {
+  de_id: string
+  url: string
+  secret: string
+  signature_hint: string
 }
 
 export interface DeTaskItem {

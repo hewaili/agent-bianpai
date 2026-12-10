@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import time
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +30,51 @@ CRM_CONTRACTS = [
 ]
 
 
+async def check_tool_rate_limit(tool: Tool) -> None:
+    """L-05 工具限流熔断：Redis 秒级 QPS 窗口 + 日配额，超限即拒（当日熔断）。
+
+    - qps_limit / daily_quota 为 0 或 None 表示不限流；
+    - Redis 不可用时 fail-open（打印告警，沙箱隔离与审计已兜底）；
+    - 超限抛 429 并由调用方写审计，日配额熔断后当日剩余时间全部拒绝。
+    """
+    if not (tool.qps_limit or tool.daily_quota):
+        return
+    try:
+        from app.core.redis import get_redis
+
+        r = get_redis()
+        if r is None:
+            return
+        now = int(time.time())
+        if tool.qps_limit:
+            qps_key = f"toolrl:{tool.id}:qps:{now}"
+            qps = await r.incr(qps_key)
+            if qps == 1:
+                await r.expire(qps_key, 2)
+            if qps > tool.qps_limit:
+                raise AppError(
+                    f"工具「{tool.name}」已触发 QPS 限流（{tool.qps_limit}/秒），请稍后重试",
+                    code="TOOL_QPS_LIMIT",
+                    status_code=429,
+                )
+        if tool.daily_quota:
+            day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            day_key = f"toolrl:{tool.id}:daily:{day}"
+            daily = await r.incr(day_key)
+            if daily == 1:
+                await r.expire(day_key, 90000)
+            if daily > tool.daily_quota:
+                raise AppError(
+                    f"工具「{tool.name}」当日调用配额已用尽（{tool.daily_quota} 次/日），已熔断至次日，请联系管理员调整配额",
+                    code="TOOL_DAILY_QUOTA",
+                    status_code=429,
+                )
+    except AppError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        print(f"[toolrl] 限流检查失败（fail-open 放行）：{exc}")
+
+
 class ToolExecutor:
     """M4 工具双层鉴权：系统凭据由平台解密，业务过滤强制使用请求人实时权限。"""
 
@@ -40,6 +87,8 @@ class ToolExecutor:
     ) -> dict[str, Any]:
         if tool.requires_internet and settings.airgap_mode:
             raise AppError("气隙模式下禁止调用任何出网工具", code=403, status_code=403)
+
+        await check_tool_rate_limit(tool)  # L-05：QPS 限流 + 日配额熔断
 
         credential_status = "无需凭据"
         if tool.encrypted_credentials:

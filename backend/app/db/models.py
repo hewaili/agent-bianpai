@@ -12,6 +12,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -71,6 +72,8 @@ class User(Base):
     external_user_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     employee_no: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(64))
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True, index=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     subsidiary_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True
     )
@@ -314,7 +317,6 @@ class DETask(Base):
 
 class InAppNotification(Base):
     __tablename__ = "in_app_notifications"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     recipient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     category: Mapped[str] = mapped_column(String(32))
@@ -360,6 +362,59 @@ class MarketplaceReview(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class MarketFeedback(Base):
+    """L-08a 市场评价：使用者对已上架能力的评分与评论。"""
+
+    __tablename__ = "market_feedbacks"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_feedback_once"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("marketplace_items.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    rating: Mapped[int] = mapped_column(Integer)  # 1-5 星
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AgentRequest(Base):
+    """市场需求闭环：新智能体需求（心愿单）与已有智能体反馈统一承载。"""
+
+    __tablename__ = "agent_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    request_type: Mapped[str] = mapped_column(String(32), index=True)  # new_agent | agent_feedback
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scope: Mapped[str] = mapped_column(String(16), default="subsidiary")  # subsidiary | group
+    subsidiary_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    target_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="SET NULL"), nullable=True
+    )
+    submitter_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    assignee_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | claimed | resolved | rejected
+    reply_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vote_count: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class AgentRequestVote(Base):
+    """员工 +1 附议去重表。"""
+
+    __tablename__ = "agent_request_votes"
+    __table_args__ = (UniqueConstraint("request_id", "user_id", name="uq_request_vote_once"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_requests.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class Subscription(Base):
     __tablename__ = "subscriptions"
     __table_args__ = (
@@ -390,6 +445,39 @@ class AirgapPackage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class ModelPricing(Base):
+    """模型单价表：元 / 千 Token，本地模型默认 0（免费）。"""
+
+    __tablename__ = "model_pricing"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    model_name: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="local")
+    input_price_per_1k: Mapped[float] = mapped_column(Numeric(10, 6), default=0)
+    output_price_per_1k: Mapped[float] = mapped_column(Numeric(10, 6), default=0)
+    currency: Mapped[str] = mapped_column(String(8), default="CNY")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class DeptBudget(Base):
+    """部门月度预算：微元口径在 Redis 计量，此处为配置与展示口径（元）。"""
+
+    __tablename__ = "dept_budgets"
+    __table_args__ = (UniqueConstraint("dept_id", "month", name="uq_dept_budget_month"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    subsidiary_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True
+    )
+    dept_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id"))
+    month: Mapped[str] = mapped_column(String(7))
+    budget_limit_cny: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    alert_threshold_pct: Mapped[int] = mapped_column(Integer, default=80)
+    is_hard_block: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
@@ -407,6 +495,9 @@ class AuditLog(Base):
     masked_response: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    model_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    estimated_cost_cny: Mapped[float] = mapped_column(Numeric(12, 6), default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(32), default="ok")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

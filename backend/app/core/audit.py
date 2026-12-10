@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +24,9 @@ async def write_audit(
     target_id: str | None = None,
     prompt_tokens: int = 0,
     completion_tokens: int = 0,
+    total_tokens: int = 0,
+    model_name: str | None = None,
+    estimated_cost_cny: float | Decimal | None = None,
     latency_ms: int = 0,
     trace_id: str | None = None,
     subsidiary_id: uuid.UUID | None = None,
@@ -42,6 +46,9 @@ async def write_audit(
             masked_response=mask_obj(response),
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            total_tokens=total_tokens or (int(prompt_tokens) + int(completion_tokens)),
+            model_name=model_name,
+            estimated_cost_cny=estimated_cost_cny if estimated_cost_cny is not None else 0,
             latency_ms=latency_ms,
             status=status,
         )

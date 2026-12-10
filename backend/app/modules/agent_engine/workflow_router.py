@@ -14,6 +14,7 @@ from app.core.audit import write_audit
 from app.core.config import settings
 from app.core.database import SessionLocal, get_db
 from app.core.deps import UserContext, get_current_user
+from app.modules.ai_gateway import billing_service as billing
 from app.core.response import AppError, ok
 from app.db.models import Tool, Workflow, WorkflowTestSet
 from app.modules.agent_engine.engine import AgentRuntime, build_workflow_graph
@@ -613,6 +614,9 @@ async def test_run(
     kb_ids = _kb_ids_from_dsl(dsl)
     kb_max = await get_kb_max_classification(db, kb_ids)
 
+    # 预算硬拦截预检（生成器启动前拦截，保证返回 HTTP 429 而非 SSE error 事件）
+    await billing.precheck_budget(db, ctx, target_id=str(wf.id))
+
     if settings.mock_local_gpu_down and decide_route(body.query, kb_max) == "local_vllm":
         async with SessionLocal() as audit_db:
             await write_audit(
@@ -725,6 +729,109 @@ def _test_set_dict(ts: WorkflowTestSet) -> dict:
 
 def _clean_keywords(raw: list[str] | None) -> list[str]:
     return [str(k).strip() for k in (raw or []) if str(k).strip()]
+
+
+@router.post("/{workflow_id}/evaluate")
+async def evaluate_workflow(
+    workflow_id: uuid.UUID,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """L-06 评测报告：批量跑该工作流全部测试集，输出通过率与失败明细（黄金集回归基线）。"""
+    wf = await _get_workflow(db, workflow_id, ctx)
+    if not _can_edit(ctx, wf):
+        raise AppError("无权评测该工作流", code=403, status_code=403)
+    dsl = wf.dsl_json or {}
+    if not dsl.get("nodes"):
+        raise AppError("工作流尚未配置任何节点", code=400, status_code=400)
+    sets = (
+        await db.execute(
+            select(WorkflowTestSet)
+            .where(WorkflowTestSet.workflow_id == workflow_id)
+            .order_by(WorkflowTestSet.created_at)
+            .limit(50)
+        )
+    ).scalars().all()
+    if not sets:
+        raise AppError("该工作流尚无测试集，请先在测试集页签添加用例", code=400, status_code=400)
+
+    kb_ids = _kb_ids_from_dsl(dsl)
+    kb_max = await get_kb_max_classification(db, kb_ids)
+    await billing.precheck_budget(db, ctx, target_id=str(wf.id))
+    runtime = AgentRuntime(ctx, kb_max, allow_gap_write=False)
+    graph = build_workflow_graph(dsl, runtime)
+
+    results = []
+    passed = 0
+    for ts in sets:
+        inputs = dict(ts.inputs_json or {})
+        query = str(inputs.pop("query", None) or ts.name)
+        reply = ""
+        error = None
+        try:
+            initial = {
+                "query": query,
+                "inputs": {
+                    **inputs,
+                    "__sys__": {
+                        "user_name": ctx.name,
+                        "employee_no": ctx.employee_no,
+                        "subsidiary_id": str(ctx.subsidiary_id) if ctx.subsidiary_id else "",
+                        "dept_id": str(ctx.dept_id) if ctx.dept_id else "",
+                        "clearance_level": ctx.clearance_level,
+                    },
+                },
+                "outputs": {"start": {"query": query}},
+                "variables": {},
+                "citations": [],
+                "steps": 0,
+            }
+            async for item in graph.astream(
+                initial, stream_mode=["updates"], config={"recursion_limit": 64}
+            ):
+                if not isinstance(item, tuple):
+                    continue
+                _mode, chunk = item
+                if isinstance(chunk, dict):
+                    for _node, update in chunk.items():
+                        if isinstance(update, dict) and update.get("reply"):
+                            reply = update["reply"]
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc)
+        keywords = _clean_keywords(ts.expected_keywords)
+        missing = [k for k in keywords if k not in reply] if keywords else []
+        case_ok = error is None and (not keywords or not missing)
+        passed += 1 if case_ok else 0
+        results.append(
+            {
+                "test_set_id": str(ts.id),
+                "name": ts.name,
+                "passed": case_ok,
+                "error": error,
+                "missing_keywords": missing,
+                "reply_preview": (reply[:120] + "…") if len(reply) > 120 else reply,
+            }
+        )
+
+    report = {
+        "workflow_id": str(wf.id),
+        "workflow_name": wf.name,
+        "total": len(results),
+        "passed": passed,
+        "pass_rate": round(passed / len(results) * 100, 1),
+        "evaluated_by": ctx.name,
+        "results": results,
+    }
+    await write_audit(
+        db,
+        action_type="workflow_evaluate",
+        user=ctx,
+        target_id=str(wf.id),
+        request={"test_set_count": len(results)},
+        response={"pass_rate": report["pass_rate"]},
+    )
+    await db.commit()
+    return ok(report)
 
 
 async def _get_test_set(

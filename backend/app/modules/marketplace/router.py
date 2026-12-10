@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.deps import UserContext, get_current_user, require_roles
 from app.core.response import AppError, ok
-from app.db.models import Agent, AgentVersion, InAppNotification, MarketplaceItem, MarketplaceReview, Subscription, User
+from app.db.models import Agent, AgentVersion, InAppNotification, MarketplaceItem, MarketplaceReview, MarketFeedback, Subscription, User
 
 router = APIRouter(prefix="/api/v1/market", tags=["M7 内部能力市场"])
 
@@ -31,6 +31,11 @@ class ReviewDecision(BaseModel):
     decision: str = "approved"
     comment: str = ""
     stage: str | None = None
+
+
+class FeedbackBody(BaseModel):
+    rating: int  # 1-5 星
+    comment: str = ""
 
 
 def _item_dict(item: MarketplaceItem, owner_name: str | None = None) -> dict:
@@ -271,4 +276,85 @@ async def my_subscriptions(
             }
             for s in subs
         ]
+    )
+
+
+# ==================== L-08a 市场评价（MK-09）====================
+
+
+@router.post("/items/{item_id}/feedback")
+async def submit_feedback(
+    item_id: uuid.UUID,
+    body: FeedbackBody,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """使用者评价：1-5 星 + 评论；仅已上架能力可评，每人每能力一条（可更新）。"""
+    item = await db.get(MarketplaceItem, item_id)
+    if not item or item.status != "published":
+        raise AppError("仅已上架能力可评价", code=400, status_code=400)
+    if not 1 <= body.rating <= 5:
+        raise AppError("评分须为 1-5 星", code=400, status_code=400)
+    existing = (
+        await db.execute(
+            select(MarketFeedback).where(
+                MarketFeedback.item_id == item_id, MarketFeedback.user_id == ctx.id
+            )
+        )
+    ).scalar_one_or_none()
+    if existing:
+        existing.rating = body.rating
+        existing.comment = body.comment or None
+        msg = "评价已更新"
+    else:
+        db.add(
+            MarketFeedback(
+                item_id=item_id, user_id=ctx.id, rating=body.rating, comment=body.comment or None
+            )
+        )
+        msg = "评价已提交"
+    await db.commit()
+    return ok({"item_id": str(item_id), "rating": body.rating}, message=msg)
+
+
+@router.get("/items/{item_id}/feedback")
+async def list_feedback(
+    item_id: uuid.UUID,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """评价列表 + 均分与分布（详情页展示）。"""
+    rows = (
+        await db.execute(
+            select(MarketFeedback)
+            .where(MarketFeedback.item_id == item_id)
+            .order_by(MarketFeedback.created_at.desc())
+        )
+    ).scalars().all()
+    users = {
+        str(u.id): u.name
+        for u in (
+            await db.execute(select(User).where(User.id.in_([r.user_id for r in rows] or [uuid.UUID(int=0)])))
+        ).scalars()
+    }
+    dist = {str(k): 0 for k in range(1, 6)}
+    for r in rows:
+        dist[str(r.rating)] = dist.get(str(r.rating), 0) + 1
+    avg = round(sum(r.rating for r in rows) / len(rows), 2) if rows else 0
+    return ok(
+        {
+            "average_rating": avg,
+            "count": len(rows),
+            "distribution": dist,
+            "reviews": [
+                {
+                    "id": str(r.id),
+                    "user_name": users.get(str(r.user_id), "匿名用户"),
+                    "rating": r.rating,
+                    "comment": r.comment,
+                    "created_at": r.created_at.isoformat(),
+                }
+                for r in rows
+            ],
+        }
     )

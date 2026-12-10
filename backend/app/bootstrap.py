@@ -19,6 +19,7 @@ from app.db.models import (
     InAppNotification,
     KnowledgeBase,
     MarketplaceItem,
+    ModelPricing,
     Organization,
     Tool,
     User,
@@ -176,8 +177,35 @@ async def bootstrap() -> None:
     async with SessionLocal() as db:
         await _seed_orgs(db)
         await _seed_users(db)
+        await _seed_pricing(db)
         await _seed_demo(db)
         await db.commit()
+
+
+# 常用模型默认单价（元/千Token）：本地部署免费，云端为官方参考价
+DEFAULT_PRICING = [
+    ("qwen2.5:14b", "ollama", 0, 0),
+    ("qwen3.5:4b", "ollama", 0, 0),
+    ("deepseek-chat", "deepseek", 0.002, 0.008),
+    ("qwen-plus", "qwen", 0.0008, 0.002),
+    ("gpt-4o-mini", "openai", 0.00105, 0.0042),
+]
+
+
+async def _seed_pricing(db: AsyncSession) -> None:
+    existing = {p.model_name for p in (await db.execute(select(ModelPricing))).scalars().all()}
+    for name, provider, in_price, out_price in DEFAULT_PRICING:
+        if name in existing:
+            continue
+        db.add(
+            ModelPricing(
+                model_name=name,
+                provider=provider,
+                input_price_per_1k=in_price,
+                output_price_per_1k=out_price,
+            )
+        )
+    await db.flush()
 
 
 async def _seed_orgs(db: AsyncSession) -> None:

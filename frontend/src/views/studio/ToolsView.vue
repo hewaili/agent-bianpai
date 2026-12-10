@@ -40,6 +40,19 @@ async function load() {
   }
 }
 
+// —— L-08b 工具健康统计 ——
+const health = ref<any[]>([])
+const healthOpen = ref(false)
+
+async function openHealth() {
+  healthOpen.value = true
+  try {
+    health.value = await api<any[]>('/api/v1/tools/stats')
+  } catch (e: any) {
+    ElMessage.error(e.message || '加载健康统计失败')
+  }
+}
+
 onMounted(load)
 
 function select(t: ToolItem) {
@@ -107,7 +120,10 @@ async function createTool() {
         <div class="page-title">工具链与测试台</div>
         <div class="page-sub">OpenAPI / 自定义函数 / MCP · 凭据加密托管 · 按请求人权限过滤</div>
       </div>
-      <button v-if="auth.isDeveloper" class="btn btn-primary" @click="createOpen = true"><Icon name="plus" :size="15" /> 注册工具</button>
+      <div class="flex items-center gap-2">
+        <button class="btn" @click="openHealth"><Icon name="dashboard" :size="15" /> 健康统计</button>
+        <button v-if="auth.isDeveloper" class="btn btn-primary" @click="createOpen = true"><Icon name="plus" :size="15" /> 注册工具</button>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-[380px_1fr] gap-4">
@@ -216,6 +232,33 @@ async function createTool() {
         <button class="btn" @click="createOpen = false">取消</button>
         <button class="btn btn-primary" :disabled="creating" @click="createTool">注册</button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="healthOpen" title="工具健康统计（近 7 日）" width="680px">
+      <div class="space-y-1.5">
+        <div
+          v-for="h in health"
+          :key="h.tool_id"
+          class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-line"
+        >
+          <div class="min-w-0">
+            <div class="text-[12px] font-semibold text-ink truncate">{{ h.tool_name }}</div>
+            <div class="text-[10px] text-ink-3 mt-0.5">
+              {{ h.total }} 次调用 · 失败 {{ h.failed }} 次 · 平均耗时 {{ h.avg_latency_ms || 0 }}ms
+            </div>
+          </div>
+          <div class="text-right flex-none">
+            <div
+              v-if="h.success_rate != null"
+              class="text-[13px] font-bold"
+              :class="h.success_rate >= 95 ? 'text-emerald-600' : h.success_rate >= 80 ? 'text-amber-500' : 'text-red-500'"
+            >{{ h.success_rate }}%</div>
+            <div v-else class="text-[11px] text-ink-3">近 7 日无调用</div>
+            <div class="text-[9.5px] text-ink-3">成功率</div>
+          </div>
+        </div>
+        <div v-if="!health.length" class="empty">暂无统计数据</div>
+      </div>
     </el-dialog>
   </div>
 </template>
