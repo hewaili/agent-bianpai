@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElNotification } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useInboxStore } from '@/stores/inbox'
 import Icon from '@/components/Icon.vue'
+import { api } from '@/api/http'
 import { DEFAULT_PATH } from '@/router'
 
 const auth = useAuthStore()
@@ -31,15 +32,22 @@ const NAV: Record<string, { to: string; label: string; icon: string; name: strin
     { to: '/studio/agents', label: '智能体编排', icon: 'flow', name: 'studio-agents' },
     { to: '/studio/tools', label: '工具链与测试台', icon: 'tools', name: 'studio-tools' },
     { to: '/studio/digital-employees', label: '数字员工', icon: 'bot', name: 'studio-de' },
+    { to: '/studio/requests', label: '需求与反馈', icon: 'review', name: 'studio-requests' },
   ],
   admin: [
     { to: '/admin/overview', label: '运营总览', icon: 'dashboard', name: 'admin-overview' },
     { to: '/admin/review', label: '市场上架审批', icon: 'review', name: 'admin-review' },
     { to: '/admin/users', label: '组织与账号', icon: 'users', name: 'admin-users' },
+    { to: '/admin/billing', label: '成本与预算', icon: 'layers', name: 'admin-billing' },
+    { to: '/admin/requests', label: '需求与反馈治理', icon: 'review', name: 'admin-requests' },
     { to: '/admin/airgap', label: '涉密离线摆渡', icon: 'package', name: 'admin-airgap' },
     { to: '/admin/audit', label: '全链路审计', icon: 'shield', name: 'admin-audit' },
   ],
-  audit: [{ to: '/audit/logs', label: '合规审计日志', icon: 'shield', name: 'audit-logs' }],
+  audit: [
+    { to: '/audit/logs', label: '合规审计日志', icon: 'shield', name: 'audit-logs' },
+    { to: '/audit/billing', label: '成本与预算', icon: 'layers', name: 'audit-billing' },
+    { to: '/audit/requests', label: '需求与反馈治理', icon: 'review', name: 'audit-requests' },
+  ],
 }
 
 const currentView = computed(() => (route.meta.view as string) || 'portal')
@@ -141,6 +149,53 @@ function logout() {
   auth.logout()
   router.push('/login')
 }
+
+// —— 个人中心 ——
+const profileOpen = ref(false)
+const profile = ref<any>(null)
+const profileLoading = ref(false)
+const changePwd = ref({ old_password: '', new_password: '', confirm: '' })
+const changingPwd = ref(false)
+
+async function openProfile() {
+  profileOpen.value = true
+  profileLoading.value = true
+  changePwd.value = { old_password: '', new_password: '', confirm: '' }
+  try {
+    profile.value = await api('/api/v1/auth/me/profile')
+  } catch (e: any) {
+    ElMessage.error(e.message || '获取个人信息失败')
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+async function submitChangePwd() {
+  const f = changePwd.value
+  if (!f.old_password || !f.new_password) {
+    ElMessage.warning('请填写原密码与新密码')
+    return
+  }
+  if (f.new_password !== f.confirm) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  changingPwd.value = true
+  try {
+    await api('/api/v1/auth/me/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ old_password: f.old_password, new_password: f.new_password }),
+    })
+    ElMessage.success('密码已修改，请使用新密码重新登录')
+    profileOpen.value = false
+    auth.logout()
+    router.push('/login')
+  } catch (e: any) {
+    ElMessage.error(e.message || '修改失败')
+  } finally {
+    changingPwd.value = false
+  }
+}
 </script>
 
 <template>
@@ -185,19 +240,26 @@ function logout() {
         </router-link>
       </nav>
 
-      <div class="p-3 border-t border-white/10">
+      <div class="p-3 border-t border-white/10 flex items-center gap-1.5">
         <button
-          class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-white/5 text-left"
-          @click="logout"
+          class="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-white/5 text-left"
+          title="个人中心"
+          @click="openProfile"
         >
-          <span class="w-8 h-8 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-[12px] font-semibold text-white flex-none">
+          <span class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center text-[12px] font-semibold text-white flex-none">
             {{ auth.user?.name?.slice(0, 1) || 'U' }}
           </span>
           <span v-if="!collapsed" class="min-w-0 flex-1">
             <span class="block text-[12px] font-medium text-slate-100 truncate">{{ auth.user?.name }}</span>
             <span class="block text-[10px] text-slate-500 truncate">{{ roleLabel }} · {{ clearanceLabel }}级</span>
           </span>
-          <span v-if="!collapsed" class="text-slate-500"><Icon name="logout" :size="14" /></span>
+        </button>
+        <button
+          class="flex-none w-8 h-8 rounded-lg hover:bg-white/5 flex items-center justify-center text-slate-500"
+          title="退出登录"
+          @click="logout"
+        >
+          <Icon name="logout" :size="14" />
         </button>
       </div>
     </aside>
@@ -253,5 +315,59 @@ function logout() {
         <router-view />
       </main>
     </div>
+
+    <el-drawer v-model="profileOpen" title="个人中心" size="420px">
+      <div v-loading="profileLoading" class="space-y-5">
+        <div v-if="profile" class="card !shadow-none">
+          <div class="text-[12px] font-semibold text-ink mb-3 flex items-center gap-2">
+            <Icon name="users" :size="14" /> 我的身份与权限边界
+          </div>
+          <div class="space-y-2 text-[11.5px]">
+            <div class="flex justify-between"><span class="text-ink-3">姓名</span><span class="text-ink font-medium">{{ profile.name }}</span></div>
+            <div class="flex justify-between"><span class="text-ink-3">工号 / 账号</span><span class="text-ink mono">{{ profile.employee_no }}</span></div>
+            <div class="flex justify-between"><span class="text-ink-3">邮箱</span><span class="text-ink mono">{{ profile.email || '—' }}</span></div>
+            <div class="flex justify-between"><span class="text-ink-3">所属公司</span><span class="text-ink">{{ profile.subsidiary_name }}</span></div>
+            <div class="flex justify-between"><span class="text-ink-3">部门</span><span class="text-ink">{{ profile.dept_name }}</span></div>
+            <div class="flex justify-between items-center">
+              <span class="text-ink-3">角色</span>
+              <span class="tag tag-primary">{{ roleLabel }}</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-ink-3">可访问密级</span>
+              <span class="tag" :class="`tag-${profile.clearance_level}`">{{ profile.clearance_level }}</span>
+            </div>
+            <div class="flex justify-between"><span class="text-ink-3">最近登录</span><span class="text-ink mono">{{ profile.last_login_at ? new Date(profile.last_login_at).toLocaleString('zh-CN') : '本次' }}</span></div>
+          </div>
+          <div class="mt-3 rounded-lg bg-surface-2 border border-line p-2.5 text-[11px] text-ink-2 leading-5">
+            {{ profile.clearance_desc }}
+            <template v-if="profile.is_hq_global_admin"><br />您是集团全局管理员：跨子公司检索时不受数据隔离限制，操作均被审计留痕。</template>
+          </div>
+        </div>
+
+        <div class="card !shadow-none">
+          <div class="text-[12px] font-semibold text-ink mb-3 flex items-center gap-2">
+            <Icon name="key" :size="14" /> 修改密码
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <label class="field-label">原密码</label>
+              <input v-model="changePwd.old_password" type="password" class="input" autocomplete="current-password" />
+            </div>
+            <div>
+              <label class="field-label">新密码（至少 8 位且含字母与数字）</label>
+              <input v-model="changePwd.new_password" type="password" class="input" autocomplete="new-password" />
+            </div>
+            <div>
+              <label class="field-label">确认新密码</label>
+              <input v-model="changePwd.confirm" type="password" class="input" autocomplete="new-password" />
+            </div>
+            <button class="btn btn-primary w-full" :disabled="changingPwd" @click="submitChangePwd">
+              {{ changingPwd ? '提交中…' : '确认修改并重新登录' }}
+            </button>
+            <div class="text-[10.5px] text-ink-3 leading-4">修改成功后当前登录态将立即失效，需使用新密码重新登录。</div>
+          </div>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>

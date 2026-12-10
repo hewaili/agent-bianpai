@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal, get_db
 from app.core.deps import UserContext, get_current_user
 from app.core.response import AppError, ok
+from app.modules.ai_gateway import billing_service as billing
 from app.db.models import (
     Agent,
     AgentVersion,
@@ -697,6 +698,116 @@ async def publish_agent(
     return ok(_agent_dict(agent, version), message="已发布")
 
 
+@router.get("/{agent_id}/versions")
+async def list_agent_versions(
+    agent_id: uuid.UUID,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """版本列表（含各版本元数据，供对比与回滚选择）。"""
+    agent = await db.get(Agent, agent_id)
+    if not agent or not _can_view(ctx, agent):
+        raise AppError("智能体不存在或无权查看", code=404, status_code=404)
+    versions = (
+        await db.execute(
+            select(AgentVersion)
+            .where(AgentVersion.agent_id == agent_id)
+            .order_by(AgentVersion.version_no.desc())
+        )
+    ).scalars().all()
+    return ok(
+        [
+            {
+                "id": str(v.id),
+                "version_no": v.version_no,
+                "mounted_kb_count": len(v.mounted_kb_ids or []),
+                "mounted_tool_count": len(v.mounted_tool_ids or []),
+                "has_custom_code": v.has_custom_code,
+                "max_classification": v.max_classification,
+                "published_by": str(v.published_by) if v.published_by else None,
+                "created_at": v.created_at.isoformat() if v.created_at else None,
+                "is_current": agent.current_version_id == v.id,
+            }
+            for v in versions
+        ]
+    )
+
+
+@router.get("/{agent_id}/versions/{version_no}")
+async def get_agent_version(
+    agent_id: uuid.UUID,
+    version_no: int,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """单版本完整 DSL 快照（供版本对比）。"""
+    agent = await db.get(Agent, agent_id)
+    if not agent or not _can_view(ctx, agent):
+        raise AppError("智能体不存在或无权查看", code=404, status_code=404)
+    v = (
+        await db.execute(
+            select(AgentVersion).where(
+                AgentVersion.agent_id == agent_id, AgentVersion.version_no == version_no
+            )
+        )
+    ).scalar_one_or_none()
+    if not v:
+        raise AppError("版本不存在", code=404, status_code=404)
+    return ok(
+        {
+            "id": str(v.id),
+            "version_no": v.version_no,
+            "dsl": v.dsl_json,
+            "mounted_kb_ids": [str(x) for x in (v.mounted_kb_ids or [])],
+            "mounted_tool_ids": [str(x) for x in (v.mounted_tool_ids or [])],
+            "has_custom_code": v.has_custom_code,
+            "max_classification": v.max_classification,
+            "created_at": v.created_at.isoformat() if v.created_at else None,
+        }
+    )
+
+
+@router.post("/{agent_id}/versions/{version_no}/rollback")
+async def rollback_agent_version(
+    agent_id: uuid.UUID,
+    version_no: int,
+    ctx: UserContext = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """回滚：将智能体当前生效配置切换到指定历史版本快照。"""
+    agent = await db.get(Agent, agent_id)
+    if not agent:
+        raise AppError("智能体不存在", code=404, status_code=404)
+    if not _can_edit(ctx, agent):
+        raise AppError("无权回滚该智能体", code=403, status_code=403)
+    v = (
+        await db.execute(
+            select(AgentVersion).where(
+                AgentVersion.agent_id == agent_id, AgentVersion.version_no == version_no
+            )
+        )
+    ).scalar_one_or_none()
+    if not v:
+        raise AppError("版本不存在", code=404, status_code=404)
+    if agent.current_version_id == v.id:
+        raise AppError("该版本已是当前生效版本", code=400, status_code=400)
+    from_version = await _current_version(db, agent)
+    agent.current_version_id = v.id
+    await write_audit(
+        db,
+        action_type="agent_version_rollback",
+        user=ctx,
+        target_id=str(agent.id),
+        request={"to_version": version_no, "from_version": from_version.version_no if from_version else None},
+        response={"rolled_back": True},
+    )
+    await db.commit()
+    return ok(
+        {"agent_id": str(agent.id), "rolled_back_to": version_no},
+        message=f"已回滚到版本 v{version_no}",
+    )
+
+
 @router.post("/{agent_id}/chat/stream")
 async def chat_stream(
     agent_id: uuid.UUID,
@@ -733,6 +844,9 @@ async def chat_stream(
             if kid not in kb_ids:
                 kb_ids.append(kid)
     kb_max = await get_kb_max_classification(db, kb_ids)
+
+    # 预算硬拦截预检（生成器启动前拦截，保证返回 HTTP 429 而非 SSE error 事件）
+    await billing.precheck_budget(db, ctx, target_id=str(agent.id))
 
     # Fail-Closed 预检：本地不可用时直接 503，绝不进入云端降级分支
     requested_model = agent.model_id or "auto_route"

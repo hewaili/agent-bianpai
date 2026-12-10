@@ -27,16 +27,22 @@ const categoryMeta: Record<string, { label: string; icon: string; cls: string }>
   market_result: { label: '审批结果', icon: 'review', cls: 'tag-info' },
   download_approval: { label: '机密下载审批', icon: 'download', cls: 'tag-danger' },
   gap_assigned: { label: '知识缺口派单', icon: 'flag', cls: 'tag-info' },
+  agent_feedback: { label: '智能体反馈', icon: 'review', cls: 'tag-warn' },
+  agent_request_assign: { label: '需求派单', icon: 'flag', cls: 'tag-info' },
+  agent_request_result: { label: '需求结果通知', icon: 'check', cls: 'tag-ok' },
 }
+
+// 结果类通知（只读不算待处理）
+const RESULT_CATEGORIES = ['market_result', 'agent_request_result']
 
 // 待处理的审批/派单（不含结果通知）；结果通知只统计未读
 const actionablePending = computed(() =>
-  items.value.filter((n) => n.status !== 'handled' && n.category !== 'market_result'),
+  items.value.filter((n) => n.status !== 'handled' && !RESULT_CATEGORIES.includes(n.category)),
 )
 const resultUnread = computed(() =>
-  items.value.filter((n) => n.category === 'market_result' && n.status === 'unread'),
+  items.value.filter((n) => RESULT_CATEGORIES.includes(n.category) && n.status === 'unread'),
 )
-const resultItems = computed(() => items.value.filter((n) => n.category === 'market_result'))
+const resultItems = computed(() => items.value.filter((n) => RESULT_CATEGORIES.includes(n.category)))
 const approvalCount = computed(() => actionablePending.value.filter((n) => APPROVAL_CATEGORIES.includes(n.category)).length)
 const shown = computed(() => {
   if (tab.value === 'all') return items.value
@@ -101,6 +107,9 @@ async function handle(n: NotificationItem, action: 'approved' | 'rejected') {
 function go(n: NotificationItem) {
   if (n.category === 'market_review' && auth.views.includes('admin')) router.push('/admin/review')
   else if (n.category === 'gap_assigned') router.push('/portal/knowledge')
+  else if (n.category === 'agent_feedback') router.push('/studio/requests?tab=feedback')
+  else if (n.category === 'agent_request_assign') router.push('/studio/requests?tab=mine')
+  else if (n.category === 'agent_request_result') router.push('/portal/market')
 }
 
 async function markRead(n: NotificationItem, redirect?: string) {
@@ -210,6 +219,17 @@ function openResult(n: NotificationItem) {
                 </button>
                 <button v-if="n.status === 'unread'" class="btn btn-sm btn-ghost" @click="markRead(n)">
                   标记已读
+                </button>
+              </div>
+            </div>
+
+            <div v-else-if="n.category === 'agent_request_result'" class="mt-3 rounded-lg border p-3 bg-emerald-50 border-emerald-200">
+              <div class="text-[11.5px] text-emerald-800 leading-5">
+                {{ n.payload?.reply_note || '你的需求已处理完成' }}
+              </div>
+              <div class="mt-2">
+                <button class="btn btn-sm btn-primary" @click="markRead(n, '/portal/market')">
+                  前往心愿单查看 <Icon name="arrow" :size="13" />
                 </button>
               </div>
             </div>

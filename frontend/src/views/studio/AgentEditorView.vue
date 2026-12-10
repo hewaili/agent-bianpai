@@ -33,6 +33,67 @@ const pickerOpen = ref(false)
 const creating = ref(false)
 const newWf = ref({ name: '', description: '' })
 
+// —— 版本管理（对比与回滚）——
+const versionsOpen = ref(false)
+const versions = ref<any[]>([])
+const versionsLoading = ref(false)
+const compareA = ref<number | null>(null)
+const compareB = ref<number | null>(null)
+const snapshotA = ref<any>(null)
+const snapshotB = ref<any>(null)
+const comparing = ref(false)
+
+async function openVersions() {
+  versionsOpen.value = true
+  versionsLoading.value = true
+  snapshotA.value = snapshotB.value = null
+  compareA.value = compareB.value = null
+  try {
+    versions.value = await api<any[]>(`/api/v1/agents/${agentId}/versions`)
+    if (versions.value.length >= 2) {
+      compareA.value = versions.value[1].version_no
+      compareB.value = versions.value[0].version_no
+    }
+  } catch (e: any) {
+    ElMessage.error(e.message || '加载版本失败')
+  } finally {
+    versionsLoading.value = false
+  }
+}
+
+async function doCompare() {
+  if (compareA.value == null || compareB.value == null) return
+  comparing.value = true
+  try {
+    const [a, b] = await Promise.all([
+      api<any>(`/api/v1/agents/${agentId}/versions/${compareA.value}`),
+      api<any>(`/api/v1/agents/${agentId}/versions/${compareB.value}`),
+    ])
+    snapshotA.value = a
+    snapshotB.value = b
+  } catch (e: any) {
+    ElMessage.error(e.message || '加载版本详情失败')
+  } finally {
+    comparing.value = false
+  }
+}
+
+async function rollback(v: any) {
+  try {
+    await ElMessageBox.confirm(
+      `回滚到 v${v.version_no} 后，当前生效配置将立即切换为该版本快照（可再次回滚恢复），确认？`,
+      '版本回滚',
+      { type: 'warning' },
+    )
+    await api(`/api/v1/agents/${agentId}/versions/${v.version_no}/rollback`, { method: 'POST' })
+    ElMessage.success(`已回滚到 v${v.version_no}`)
+    await openVersions()
+    load()
+  } catch (e: any) {
+    if (e !== 'cancel') ElMessage.error(e.message || '回滚失败')
+  }
+}
+
 // 创建工作流：空白 / AI 生成
 const wfCreateTab = ref<'blank' | 'ai'>('blank')
 const aiWfBrief = ref('')
@@ -340,6 +401,9 @@ function goBack() {
         <button class="btn btn-sm" :disabled="saving" @click="save()">
           <Icon name="save" :size="14" /> 保存
         </button>
+        <button class="btn btn-sm" @click="openVersions">
+          <Icon name="layers" :size="13" /> 版本
+        </button>
         <button class="btn btn-sm btn-primary" :disabled="publishing" @click="publish">
           <Icon name="play" :size="13" /> 发布
         </button>
@@ -645,5 +709,61 @@ function goBack() {
       :kbs="kbs"
       @created="onKbCreated"
     />
+
+    <el-drawer v-model="versionsOpen" title="版本管理与回滚" size="640px">
+      <div v-loading="versionsLoading" class="space-y-4">
+        <div class="card !shadow-none">
+          <div class="text-[12px] font-semibold text-ink mb-2.5">版本历史</div>
+          <div
+            v-for="v in versions"
+            :key="v.id"
+            class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-line mb-1.5"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[12px] font-semibold text-ink mono">v{{ v.version_no }}</span>
+                <span v-if="v.is_current" class="tag tag-ok">当前生效</span>
+                <span v-if="v.has_custom_code" class="tag tag-warn">含自定义代码</span>
+              </div>
+              <div class="text-[10px] text-ink-3 mt-0.5">
+                {{ v.mounted_kb_count }} 知识库 · {{ v.mounted_tool_count }} 工具 · 密级 {{ v.max_classification }}
+                {{ v.created_at ? ' · ' + new Date(v.created_at).toLocaleString('zh-CN') : '' }}
+              </div>
+            </div>
+            <button class="btn btn-sm" :disabled="v.is_current" @click="rollback(v)">
+              {{ v.is_current ? '当前版本' : '回滚到此' }}
+            </button>
+          </div>
+          <div v-if="!versions.length" class="empty !py-6">暂无版本记录</div>
+        </div>
+
+        <div class="card !shadow-none" v-if="versions.length >= 2">
+          <div class="text-[12px] font-semibold text-ink mb-2.5">版本对比</div>
+          <div class="flex items-center gap-2 mb-3">
+            <select v-model.number="compareA" class="input !w-28">
+              <option v-for="v in versions" :key="v.id" :value="v.version_no">v{{ v.version_no }}</option>
+            </select>
+            <span class="text-ink-3 text-[11px]">对比</span>
+            <select v-model.number="compareB" class="input !w-28">
+              <option v-for="v in versions" :key="v.id" :value="v.version_no">v{{ v.version_no }}</option>
+            </select>
+            <button class="btn btn-sm btn-primary" :disabled="comparing || compareA === compareB" @click="doCompare">
+              {{ comparing ? '对比中…' : '对比' }}
+            </button>
+          </div>
+          <div v-if="snapshotA && snapshotB" class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="text-[11px] font-semibold text-ink-2 mb-1.5 mono">v{{ snapshotA.version_no }}</div>
+              <pre class="text-[10px] mono bg-surface-2 rounded-lg p-2.5 max-h-[320px] overflow-auto whitespace-pre-wrap">{{ JSON.stringify(snapshotA.dsl, null, 1) }}</pre>
+            </div>
+            <div>
+              <div class="text-[11px] font-semibold text-primary mb-1.5 mono">v{{ snapshotB.version_no }}</div>
+              <pre class="text-[10px] mono bg-surface-2 rounded-lg p-2.5 max-h-[320px] overflow-auto whitespace-pre-wrap">{{ JSON.stringify(snapshotB.dsl, null, 1) }}</pre>
+            </div>
+          </div>
+          <div v-else class="text-[11px] text-ink-3">选择两个版本点击「对比」查看 DSL 差异。</div>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
