@@ -115,9 +115,9 @@ function copySha(v: string) {
     <div class="page-head">
       <div>
         <div class="page-title">涉密离线摆渡</div>
-        <div class="page-sub">AES-256 加密 .zls 包 · SHA-256 验签 · 篡改直接拒绝导入 · 全程审计留痕</div>
+        <div class="page-sub">加密摆渡包 · 校验验签 · 篡改拒绝导入 · 全程留痕</div>
       </div>
-      <span class="tag" :class="kbs.length ? 'tag-primary' : 'tag-info'">AIRGAP_MODE 配置项已就绪</span>
+      <span class="tag" :class="kbs.length ? 'tag-primary' : 'tag-info'">离线摆渡已就绪</span>
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -167,10 +167,7 @@ function copySha(v: string) {
             <Icon name="shield" :size="14" /> {{ importing ? '验签导入中…' : '验签并导入' }}
           </button>
           <div v-if="importResult" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] text-emerald-800">
-            导入成功：{{ importResult.documents }} 篇文档已重建本地向量索引。
-          </div>
-          <div class="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[10.5px] text-amber-800 leading-5">
-            任何字节篡改都会导致 SHA-256 不一致，系统直接拒绝导入并写入审计日志。
+            导入成功：{{ importResult.documents }} 篇文档已完成本地索引。
           </div>
         </div>
       </div>

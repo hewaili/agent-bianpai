@@ -127,7 +127,7 @@ function confirm() {
             {{ creating ? '创建中…' : '创建并选中' }}
           </button>
           <button class="btn btn-sm" @click="showCreate = false">取消</button>
-          <span class="text-[10px] text-ink-3 ml-auto">机密库会强制本地推理（Fail-Closed）</span>
+          <span class="text-[10px] text-ink-3 ml-auto">机密库将仅在本地处理</span>
         </div>
       </div>
 

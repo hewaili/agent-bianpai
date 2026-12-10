@@ -108,11 +108,11 @@ async function resume(task: DeTaskItem, decision: 'approved' | 'rejected') {
     <div class="page-head">
       <div>
         <div class="page-title">数字员工</div>
-        <div class="page-sub">LangGraph PostgresSaver 断点持久化 · interrupt 挂起 · Command(resume) 唤醒续跑</div>
+        <div class="page-sub">关键节点人工确认 · 站内待办续跑</div>
       </div>
       <div class="flex items-center gap-2">
         <span class="tag" :class="checkpointer === 'postgres' ? 'tag-ok' : 'tag-warn'">
-          Checkpointer：{{ checkpointer === 'postgres' ? 'PostgresSaver' : 'InMemory（降级）' }}
+          状态持久化：{{ checkpointer === 'postgres' ? '数据库' : '内存（降级）' }}
         </span>
         <span v-if="waitingCount" class="tag tag-danger">{{ waitingCount }} 个待接管</span>
         <button class="btn btn-primary" @click="dispatchOpen = true"><Icon name="play" :size="14" /> 派发任务</button>
@@ -132,8 +132,8 @@ async function resume(task: DeTaskItem, decision: 'approved' | 'rejected') {
               </div>
             </div>
             <div class="mt-2 flex items-center gap-2 text-[10px]">
-              <span class="tag tag-info">trigger: {{ d.trigger_config?.type || 'manual' }}</span>
-              <span class="tag tag-warn">高风险：{{ d.escalation_rules?.high_risk || 'human_approval' }}</span>
+              <span class="tag tag-info">触发：{{ d.trigger_config?.type === 'manual' ? '手动' : d.trigger_config?.type || '手动' }}</span>
+              <span class="tag tag-warn">高风险：{{ d.escalation_rules?.high_risk === 'human_approval' ? '人工确认' : d.escalation_rules?.high_risk || '人工确认' }}</span>
             </div>
           </div>
           <div v-if="!des.length && !loading" class="empty">暂无岗位</div>
@@ -150,12 +150,12 @@ async function resume(task: DeTaskItem, decision: 'approved' | 'rejected') {
             <div class="flex items-center gap-2 flex-wrap">
               <span class="tag" :class="statusMeta[t.status]?.cls || 'tag-info'">{{ statusMeta[t.status]?.label || t.status }}</span>
               <span class="text-[12px] font-medium text-ink mono">{{ t.input_payload?.contract_no || t.id.slice(0, 8) }}</span>
-              <span class="text-[10px] text-ink-3 mono">thread: {{ t.langgraph_thread_id.slice(0, 18) }}…</span>
+              <span class="text-[10px] text-ink-3 mono">任务号 {{ t.langgraph_thread_id.slice(0, 18) }}…</span>
               <span class="text-[10px] text-ink-3 ml-auto">{{ new Date(t.created_at).toLocaleString('zh-CN') }}</span>
             </div>
 
             <div v-if="t.status === 'waiting_human'" class="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5">
-              <div class="text-[11px] font-medium text-amber-800">挂起在 human_gate 节点，已写入站内待办</div>
+              <div class="text-[11px] font-medium text-amber-800">等待人工确认，已写入站内待办</div>
               <ul v-if="t.interrupt_payload?.risk_points?.length" class="mt-1 text-[10.5px] text-amber-700 space-y-0.5">
                 <li v-for="(r, i) in t.interrupt_payload.risk_points" :key="i">· {{ r }}</li>
               </ul>
@@ -203,8 +203,7 @@ async function resume(task: DeTaskItem, decision: 'approved' | 'rejected') {
           <textarea v-model="form.contract_text" class="textarea" rows="6"></textarea>
         </div>
         <div class="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-800 leading-5">
-          命中违约金 / 预付 / 无限责任等高风险关键词时，LangGraph 节点调用 interrupt() 挂起，
-          任务状态变为 waiting_human 并写入站内待办；批准后通过 Command(resume) 从断点续跑。
+          命中高风险条款时，任务会自动暂停并进入站内待办，确认后继续执行。
         </div>
       </div>
       <template #footer>

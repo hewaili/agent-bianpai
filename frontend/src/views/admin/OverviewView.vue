@@ -67,17 +67,17 @@ function routeWidth(count: number) {
       <div class="card card-pad">
         <div class="text-[12px] font-semibold text-ink-2">知识缺口（待补充）</div>
         <div class="stat-value mt-2 text-amber-600">{{ stats?.open_gaps ?? 0 }}</div>
-        <div class="stat-label">严格拒答自动生成，指派归口人闭环</div>
+        <div class="stat-label">自动归集，待归口人补充</div>
       </div>
       <div class="card card-pad">
         <div class="text-[12px] font-semibold text-ink-2">市场上架待审</div>
         <div class="stat-value mt-2 text-indigo-600">{{ stats?.pending_market ?? 0 }}</div>
-        <div class="stat-label">按 single_dept / three_tier 分级路由</div>
+        <div class="stat-label">按评审级别流转</div>
       </div>
       <div class="card card-pad">
         <div class="text-[12px] font-semibold text-ink-2">审计日志总量</div>
         <div class="stat-value mt-2">{{ stats?.audit_logs ?? 0 }}</div>
-        <div class="stat-label">入出参自动 PII 脱敏，留存 ≥12 个月</div>
+        <div class="stat-label">入出参自动脱敏，留存 ≥12 个月</div>
       </div>
     </div>
 
@@ -92,7 +92,7 @@ function routeWidth(count: number) {
         <div class="p-5 space-y-4">
           <div v-for="r in stats?.route_stats || []" :key="r.route_target">
             <div class="flex items-center justify-between text-[11.5px]">
-              <span class="text-ink-2 mono">{{ r.route_target }}</span>
+              <span class="text-ink-2">{{ r.route_target === 'local_vllm' ? '本地处理' : r.route_target === 'cloud_api' ? '云端处理' : '安全阻断' }}</span>
               <span class="text-ink font-medium">{{ r.count }}</span>
             </div>
             <div class="h-2 rounded-full bg-surface-3 mt-1.5 overflow-hidden">
@@ -103,18 +103,18 @@ function routeWidth(count: number) {
           <div class="grid grid-cols-2 gap-3">
             <div class="rounded-lg bg-surface-2 p-3">
               <div class="text-[16px] font-bold text-ink">{{ auditStats?.prompt_tokens ?? 0 }}</div>
-              <div class="text-[10px] text-ink-3">Prompt Tokens</div>
+              <div class="text-[10px] text-ink-3">输入 Token</div>
             </div>
             <div class="rounded-lg bg-surface-2 p-3">
               <div class="text-[16px] font-bold text-ink">{{ auditStats?.completion_tokens ?? 0 }}</div>
-              <div class="text-[10px] text-ink-3">Completion Tokens</div>
+              <div class="text-[10px] text-ink-3">输出 Token</div>
             </div>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="px-5 py-3 border-b border-line text-[12.5px] font-semibold text-ink">AI 网关安全规则（Fail-Closed）</div>
+        <div class="px-5 py-3 border-b border-line text-[12.5px] font-semibold text-ink">AI 网关配置</div>
         <div class="p-5">
           <div class="grid grid-cols-2 gap-3 mb-4">
             <div class="rounded-lg border border-line p-3">
@@ -133,10 +133,6 @@ function routeWidth(count: number) {
               <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 flex-none"></span>{{ r }}
             </li>
           </ul>
-          <div class="mt-4 rounded-lg bg-slate-900 p-3 text-[10.5px] text-slate-400 leading-5">
-            本地 GPU 宕机模拟开关：<span class="mono text-slate-200">MOCK_LOCAL_GPU_DOWN={{ gateway?.mock_local_gpu_down }}</span><br />
-            出云脱敏字段：{{ (gateway?.pii_fields || []).join(' / ') }}
-          </div>
         </div>
       </div>
     </div>

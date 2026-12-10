@@ -132,7 +132,7 @@ function openResult(n: NotificationItem) {
     <div class="page-head">
       <div>
         <div class="page-title">站内待办中心</div>
-        <div class="page-sub">数字员工断点审批 · 市场上架评审 · 机密下载审批 · 缺口派单（无需外部 IM）</div>
+        <div class="page-sub">审批、评审与派单集中处理</div>
       </div>
       <div class="flex items-center gap-2">
         <span class="tag tag-danger">{{ unreadCount }} 条待处理</span>
@@ -173,7 +173,7 @@ function openResult(n: NotificationItem) {
               <span class="tag" :class="categoryMeta[n.category]?.cls || 'tag-info'">{{ categoryMeta[n.category]?.label || n.category }}</span>
               <span class="tag" :class="n.status === 'handled' ? 'tag-ok' : 'tag-warn'">{{ n.status === 'handled' ? '已处理' : n.status === 'read' ? '已读' : '未读' }}</span>
             </div>
-            <div class="text-[11px] text-ink-3 mt-1">{{ new Date(n.created_at).toLocaleString('zh-CN') }} · Ref {{ n.ref_id.slice(0, 8) }}</div>
+            <div class="text-[11px] text-ink-3 mt-1">{{ new Date(n.created_at).toLocaleString('zh-CN') }} · 编号 {{ n.ref_id.slice(0, 8) }}</div>
 
             <div v-if="n.payload?.risk_points?.length" class="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5">
               <div class="text-[11px] font-medium text-amber-800 mb-1">风险点清单</div>
@@ -230,7 +230,7 @@ function openResult(n: NotificationItem) {
           </div>
         </div>
       </div>
-      <div v-if="!shown.length && !loading" class="card empty">暂无待办，审批节点挂起时会自动写入站内待办中心</div>
+      <div v-if="!shown.length && !loading" class="card empty">暂无待办</div>
     </div>
   </div>
 </template>

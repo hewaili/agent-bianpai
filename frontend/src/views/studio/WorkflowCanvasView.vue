@@ -354,6 +354,8 @@ onMounted(async () => {
     hydrate(w.dsl)
     await loadTestSets()
     ensureRunForm()
+    // 进入画布自动适配视图，完整展示排版后的节点与连线
+    setTimeout(() => doFit(), 160)
   } catch (e: any) {
     ElMessage.error(e.message || '加载工作流失败')
     router.push('/studio/agents')
